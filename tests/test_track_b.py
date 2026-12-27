@@ -3,12 +3,19 @@
 from __future__ import annotations
 
 from pathlib import Path
+from unittest.mock import MagicMock, patch
 
+import yaml
+
+from vaanieval.adapters.sarvam import SarvamClient
 from vaanieval.autofix import extract_keyterm_fixes
 from vaanieval.cache import APICache, make_cache_key
 from vaanieval.calibrate import run_calibration
-from vaanieval.schemas import ClipRecord, EvalResult, FailureBucket, TranscriptionResult
+from vaanieval.runner import estimate_run_credits
+from vaanieval.schemas import ClipRecord, EvalResult, FailureBucket, SpectralFeatures, TranscriptionResult
 from vaanieval.score import normalize_indic, score_pair
+from vaanieval.server import _safe_resolve_under
+from vaanieval.triage import compute_triage_score, rank_calls_for_review
 
 
 def test_indic_normalizer_and_beyond_wer_scorer():
@@ -75,3 +82,103 @@ def test_autofix_caps_at_50_keyterms():
     kts = extract_keyterm_fixes(clips, max_terms=50)
     assert len(kts) == 50
     assert kts[0].failure_hits >= 1
+
+
+def test_triage_ranks_system_fault_and_deceptive_pass_first():
+    clean = EvalResult(
+        clip=ClipRecord(id="clean", source_dataset="ds", group_id="g1", reference_text="namaste"),
+        failure_bucket=FailureBucket.PASS,
+        is_failure=False,
+        spectral=SpectralFeatures(
+            duration_s=3.0,
+            rms_db=-18.0,
+            snr_est_db=32.0,
+            low_freq_ratio=0.1,
+            phone_band_ratio=0.8,
+            high_freq_ratio=0.1,
+            spectral_centroid_hz=1500.0,
+            spectral_bandwidth_hz=900.0,
+            spectral_flatness=0.05,
+            hum_50hz_zscore=0.5,
+            clipping_ratio=0.0,
+            zero_crossing_rate=0.05,
+        ),
+    )
+    deceptive = EvalResult(
+        clip=ClipRecord(id="deceptive", source_dataset="ds", group_id="g1", reference_text="cancel mat karo"),
+        failure_bucket=FailureBucket.LINGUISTIC_DOMAIN_FAIL,
+        is_failure=True,
+        deceptive_pass=True,
+        question_prob=0.5,
+    )
+    fault = EvalResult(
+        clip=ClipRecord(id="fault", source_dataset="ds", group_id="g1", reference_text="hello"),
+        failure_bucket=FailureBucket.SYSTEM_FAULT,
+        is_failure=True,
+        disagreement_score=0.6,
+    )
+    assert compute_triage_score(fault) > compute_triage_score(deceptive) > compute_triage_score(clean)
+    ranked = rank_calls_for_review([clean, deceptive, fault], top_n=2)
+    assert [r.clip.id for r in ranked] == ["fault", "deceptive"]
+    assert ranked[0].triage_score > 1.0
+
+
+def test_fault_cases_yaml_all_flagged_system_fault():
+    data = yaml.safe_load(Path("suites/fault_cases.yaml").read_text(encoding="utf-8"))
+    cases = data["cases"]
+    assert len(cases) >= 4
+    for c in cases:
+        res = score_pair(c["reference_text"], c["simulated_text"], error_type=c["simulated_error_type"])
+        assert res["failure_bucket"].value == c["expected_bucket"]
+        assert res["is_failure"] is c["expected_is_failure"]
+
+
+def test_sarvam_client_retries_429_and_stops_on_402(tmp_path: Path):
+    wav = tmp_path / "dummy.wav"
+    wav.write_bytes(b"RIFF" + b"\x00" * 64)
+
+    resp_429 = MagicMock(status_code=429, text="rate limited")
+    resp_200 = MagicMock(status_code=200)
+    resp_200.json.return_value = {"transcript": "नमस्ते", "language_code": "hi-IN", "request_id": "req-1"}
+
+    client_mock = MagicMock()
+    client_mock.__enter__.return_value = client_mock
+    client_mock.post.side_effect = [resp_429, resp_200]
+
+    with patch("vaanieval.adapters.sarvam.httpx.Client", return_value=client_mock), patch("vaanieval.adapters.sarvam.time.sleep"):
+        sc = SarvamClient(api_key="test-key", max_retries=2)
+        res = sc.speech_to_text(wav, language_code="hi-IN", mode="transcribe")
+    assert res.http_status == 200
+    assert res.text == "नमस्ते"
+    assert res.error_type is None
+
+    resp_402 = MagicMock(status_code=402, text="quota exhausted")
+    client_402 = MagicMock()
+    client_402.__enter__.return_value = client_402
+    client_402.post.return_value = resp_402
+
+    with patch("vaanieval.adapters.sarvam.httpx.Client", return_value=client_402):
+        sc = SarvamClient(api_key="test-key", max_retries=3)
+        res = sc.speech_to_text(wav, language_code="hi-IN", mode="transcribe")
+    assert res.http_status == 402
+    assert res.error_type == "QuotaExhausted_402"
+    assert res.text == ""
+    assert client_402.post.call_count == 1  # Hard stop, no wasted retries
+
+
+def test_dry_run_credit_estimator():
+    clips = [
+        ClipRecord(id="c1", source_dataset="ds", group_id="g1", reference_text="a", start_time=0.0, end_time=10.0),
+        ClipRecord(id="c2", source_dataset="ds", group_id="g1", reference_text="b", start_time=0.0, end_time=20.0),
+    ]
+    # 30s = 0.5 min * EST_CREDITS_PER_MIN_STT (0.49) = 0.245
+    assert estimate_run_credits(clips) == 0.245
+
+
+def test_server_path_traversal_guard(tmp_path: Path):
+    safe_file = tmp_path / "ok.json"
+    safe_file.write_text("{}", encoding="utf-8")
+    assert _safe_resolve_under(tmp_path, "ok.json") == safe_file.resolve()
+    assert _safe_resolve_under(tmp_path, "../secret.env") is None
+    assert _safe_resolve_under(tmp_path, "sub/ok.json") is None
+    assert _safe_resolve_under(tmp_path, "..\\secret.env") is None

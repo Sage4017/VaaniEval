@@ -1,0 +1,48 @@
+# VaaniEval Fault-Injection Suite (mocked API outages — zero credits burned)
+# Verifies adapters & scorer NEVER turn provider failures into silent empty drops.
+version: 1
+cases:
+  - id: fault_http_429_rate_limit
+    reference_text: "mera order cancel mat karo"
+    simulated_error_type: "HTTP_429"
+    simulated_http_status: 429
+    simulated_text: ""
+    expect_retryable: true
+    expected_bucket: "SYSTEM_FAULT"
+    expected_is_failure: true
+
+  - id: fault_http_402_quota_exhausted
+    reference_text: "refund approved?"
+    simulated_error_type: "QuotaExhausted_402"
+    simulated_http_status: 402
+    simulated_text: ""
+    expect_retryable: false
+    expected_bucket: "SYSTEM_FAULT"
+    expected_is_failure: true
+
+  - id: fault_http_500_internal_error
+    reference_text: "paanch sau rupaye bhej do"
+    simulated_error_type: "HTTP_500"
+    simulated_http_status: 500
+    simulated_text: ""
+    expect_retryable: true
+    expected_bucket: "SYSTEM_FAULT"
+    expected_is_failure: true
+
+  - id: fault_timeout_read_expired
+    reference_text: "doctor ne Dolo 650 lene ko kaha"
+    simulated_error_type: "ReadTimeout"
+    simulated_http_status: null
+    simulated_text: ""
+    expect_retryable: true
+    expected_bucket: "SYSTEM_FAULT"
+    expected_is_failure: true
+
+  - id: fault_http_503_service_unavailable
+    reference_text: "aapka balance do hazaar hai"
+    simulated_error_type: "HTTP_503"
+    simulated_http_status: 503
+    simulated_text: ""
+    expect_retryable: true
+    expected_bucket: "SYSTEM_FAULT"
+    expected_is_failure: true

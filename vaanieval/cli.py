@@ -18,6 +18,7 @@ from vaanieval.report import render_html_report
 from vaanieval.runner import estimate_run_credits, run_evaluation
 from vaanieval.schemas import EvalResult
 from vaanieval.spectral import load_audio_mono_16k
+from vaanieval.triage import rank_calls_for_review
 
 
 def _cmd_fetch(args: argparse.Namespace) -> int:
@@ -127,6 +128,32 @@ def _cmd_autofix(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_triage(args: argparse.Namespace) -> int:
+    results = [EvalResult(**r) for r in json.loads(Path(args.run).read_text(encoding="utf-8")).get("results", [])]
+    ranked = rank_calls_for_review(results, top_n=args.top)
+    items = [
+        {
+            "rank": idx + 1,
+            "id": r.clip.id,
+            "triage_score": r.triage_score,
+            "failure_bucket": r.failure_bucket.value,
+            "deceptive_pass": r.deceptive_pass,
+            "cohort_tag": r.clip.cohort_tag,
+            "snr_est_db": r.spectral.snr_est_db if r.spectral else None,
+            "recommended_fix": r.recommended_fix,
+        }
+        for idx, r in enumerate(ranked)
+    ]
+    if args.out:
+        out = Path(args.out)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps(items, indent=2, ensure_ascii=False), encoding="utf-8")
+        print(f"Ranked top {len(items)} calls -> {out}")
+    else:
+        print(json.dumps(items, indent=2, ensure_ascii=False))
+    return 0
+
+
 def _cmd_predict(args: argparse.Namespace) -> int:
     guard = VaaniGuard.from_bundle(args.bundle, cost_fn=args.cost_fn, cost_fp=args.cost_fp)
     d = guard.check(args.audio, text=args.text, prev_turn=args.prev_turn, language=args.language)
@@ -200,6 +227,12 @@ def main() -> None:
     pa.add_argument("--max-terms", type=int, default=50)
     pa.add_argument("--out", default="runs/keyterms.json")
     pa.set_defaults(func=_cmd_autofix)
+
+    ptg = sub.add_parser("triage", help="Rank top-N calls to inspect first (works zero-label)")
+    ptg.add_argument("--run", default="runs/baseline.json")
+    ptg.add_argument("--top", type=int, default=10)
+    ptg.add_argument("--out", default="")
+    ptg.set_defaults(func=_cmd_triage)
 
     pp = sub.add_parser("predict", help="Run VaaniGuard (<50ms CPU) on a single clip")
     pp.add_argument("audio")

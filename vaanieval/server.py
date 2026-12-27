@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import tempfile
 from pathlib import Path
@@ -19,7 +20,23 @@ from vaanieval.prosody import extract_prosody_features
 from vaanieval.spectral import analyze_spectral, extract_psd_curve, load_audio_mono_16k
 
 ALLOWED_EXTS = {".wav", ".mp3", ".m4a", ".webm", ".ogg", ".flac"}
+ALLOWED_MEDIA_EXTS = ALLOWED_EXTS | {".png", ".webp"}
 MAX_UPLOAD_BYTES = 5 * 1024 * 1024
+RUNS_DIR = Path("runs")
+DEMO_DIR = Path("web/public/demo")
+
+
+def _safe_resolve_under(base: Path, name: str) -> Optional[Path]:
+    """Return resolved path strictly inside base, preventing path traversal."""
+    if not name or "/" in name or "\\" in name or ".." in name:
+        return None
+    root = base.resolve()
+    target = (root / name).resolve()
+    try:
+        target.relative_to(root)
+    except ValueError:
+        return None
+    return target
 
 app = FastAPI(title="VaaniEval Local API", version="1.0.0")
 app.add_middleware(
@@ -118,11 +135,55 @@ async def transcribe_upload(
             os.remove(tmp_path)
 
 
+@app.get("/api/runs")
+def list_runs() -> dict:
+    items = []
+    if RUNS_DIR.exists():
+        for p in sorted(RUNS_DIR.glob("*.json")):
+            entry: dict = {"id": p.stem, "filename": p.name, "size_bytes": p.stat().st_size}
+            try:
+                data = json.loads(p.read_text(encoding="utf-8"))
+                if isinstance(data, dict) and isinstance(data.get("summary"), dict):
+                    entry["n"] = data["summary"].get("n")
+                    entry["has_live_asr"] = data["summary"].get("has_live_asr")
+            except Exception:
+                pass
+            items.append(entry)
+    return {"runs": items}
+
+
+@app.get("/api/runs/{run_id}")
+def get_run(run_id: str) -> FileResponse:
+    safe_id = run_id[:-5] if run_id.endswith(".json") else run_id
+    target = _safe_resolve_under(RUNS_DIR, f"{safe_id}.json")
+    if target is None or not target.exists() or not target.is_file():
+        raise HTTPException(status_code=404, detail="Run not found.")
+    return FileResponse(str(target), media_type="application/json")
+
+
+@app.get("/api/audio/{run_id}/{filename}")
+def get_audio_or_media(run_id: str, filename: str) -> FileResponse:
+    if Path(filename).suffix.lower() not in ALLOWED_MEDIA_EXTS:
+        raise HTTPException(status_code=400, detail="Unsupported media extension.")
+    candidates = [
+        DEMO_DIR / "audio",
+        DEMO_DIR / "prompts",
+        DEMO_DIR / "spectrograms",
+    ]
+    run_subdir = _safe_resolve_under(RUNS_DIR, run_id)
+    if run_subdir is not None:
+        candidates.insert(0, run_subdir)
+    for base in candidates:
+        target = _safe_resolve_under(base, filename)
+        if target is not None and target.exists() and target.is_file():
+            return FileResponse(str(target))
+    raise HTTPException(status_code=404, detail="Audio or spectrogram artifact not found.")
+
+
 @app.get("/api/demo/{name}")
 def get_demo_json(name: str) -> FileResponse:
-    safe = Path(name).name
-    target = Path("web/public/demo") / safe
-    if not target.exists() or not target.is_file():
+    target = _safe_resolve_under(DEMO_DIR, name)
+    if target is None or not target.exists() or not target.is_file():
         raise HTTPException(status_code=404, detail="Demo artifact not found.")
     return FileResponse(str(target))
 
