@@ -11,48 +11,69 @@ export function RocChart({
   aucVanilla: number;
   aucVaani: number;
 }) {
-  const W = 320;
-  const H = 220;
-  const pad = 28;
-  const sx = (x: number) => pad + x * (W - pad * 1.4);
-  const sy = (y: number) => H - pad - y * (H - pad * 1.4);
+  const W = 380;
+  const H = 236;
+  const padL = 38;
+  const padR = 14;
+  const padT = 14;
+  const padB = 34;
+  const sx = (x: number) => padL + x * (W - padL - padR);
+  const sy = (y: number) => H - padB - y * (H - padT - padB);
   const toPath = (pts: { fpr: number; tpr: number }[]) =>
     pts.map((p, i) => `${i === 0 ? "M" : "L"} ${sx(p.fpr).toFixed(1)} ${sy(p.tpr).toFixed(1)}`).join(" ");
 
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} style={{ width: "100%", height: "auto", display: "block" }}>
-      <rect x={pad} y={pad * 0.4} width={W - pad * 1.4} height={H - pad * 1.4} fill="#0a0c10" stroke="#1e2330" />
+    <svg viewBox={`0 0 ${W} ${H}`} className="chart-svg" role="img" aria-label="ROC curve comparing VaaniEval and Vanilla WER">
+      <rect x={padL} y={padT} width={W - padL - padR} height={H - padT - padB} fill="#FFFFFF" stroke="#DDD7CB" />
       {[0.25, 0.5, 0.75].map((g) => (
         <React.Fragment key={g}>
-          <line x1={sx(0)} y1={sy(g)} x2={sx(1)} y2={sy(g)} stroke="#181c26" strokeDasharray="3 3" />
-          <line x1={sx(g)} y1={sy(0)} x2={sx(g)} y2={sy(1)} stroke="#181c26" strokeDasharray="3 3" />
+          <line x1={sx(0)} y1={sy(g)} x2={sx(1)} y2={sy(g)} stroke="#EFECE5" />
+          <line x1={sx(g)} y1={sy(0)} x2={sx(g)} y2={sy(1)} stroke="#EFECE5" />
         </React.Fragment>
       ))}
-      <line x1={sx(0)} y1={sy(0)} x2={sx(1)} y2={sy(1)} stroke="#334155" strokeDasharray="4 4" strokeWidth="1" />
-      {vanilla.length > 1 && <path d={toPath(vanilla)} fill="none" stroke="#f59e0b" strokeWidth="2" />}
-      {vaanieval.length > 1 && <path d={toPath(vaanieval)} fill="none" stroke="#3b82f6" strokeWidth="2.4" />}
-      <text x={sx(0.5)} y={H - 6} fill="#8b94a7" fontSize="10" textAnchor="middle">
-        False Positive Rate (Valid Hinglish flagged)
+      <line x1={sx(0)} y1={sy(0)} x2={sx(1)} y2={sy(1)} stroke="#C9C2B3" strokeDasharray="3 4" strokeWidth="1" />
+      {vanilla.length > 1 && <path d={toPath(vanilla)} fill="none" stroke="#8C857A" strokeWidth="1.8" strokeDasharray="5 3" />}
+      {vaanieval.length > 1 && <path d={toPath(vaanieval)} fill="none" stroke="#C2410C" strokeWidth="2.4" />}
+
+      <text x={padL - 7} y={sy(1) + 4} fill="#847F75" fontSize="9.5" textAnchor="end" fontFamily="IBM Plex Mono, monospace">
+        1.0
+      </text>
+      <text x={padL - 7} y={sy(0.5) + 4} fill="#847F75" fontSize="9.5" textAnchor="end" fontFamily="IBM Plex Mono, monospace">
+        0.5
+      </text>
+      <text x={padL - 7} y={sy(0) + 3} fill="#847F75" fontSize="9.5" textAnchor="end" fontFamily="IBM Plex Mono, monospace">
+        0
+      </text>
+      <text x={sx(0)} y={H - 18} fill="#847F75" fontSize="9.5" textAnchor="start" fontFamily="IBM Plex Mono, monospace">
+        0
+      </text>
+      <text x={sx(1)} y={H - 18} fill="#847F75" fontSize="9.5" textAnchor="end" fontFamily="IBM Plex Mono, monospace">
+        1.0
+      </text>
+      <text x={sx(0.5)} y={H - 5} fill="#5E5A52" fontSize="10" textAnchor="middle" fontFamily="DM Sans, sans-serif">
+        False positive rate (valid Hinglish flagged)
       </text>
       <text
-        x={10}
+        x={11}
         y={sy(0.5)}
-        fill="#8b94a7"
+        fill="#5E5A52"
         fontSize="10"
         textAnchor="middle"
-        transform={`rotate(-90 10 ${sy(0.5)})`}
+        fontFamily="DM Sans, sans-serif"
+        transform={`rotate(-90 11 ${sy(0.5)})`}
       >
-        True Positive Rate
+        True positive rate
       </text>
-      <g transform={`translate(${sx(0.45)}, ${sy(0.24)})`}>
-        <rect width="144" height="40" rx="6" fill="#0d111a" stroke="#1e2330" />
-        <line x1="8" y1="13" x2="22" y2="13" stroke="#3b82f6" strokeWidth="2.4" />
-        <text x="28" y="16" fill="#f3f5f8" fontSize="10" fontFamily="JetBrains Mono, monospace">
-          VaaniEval {aucVaani.toFixed(3)}
+
+      <g transform={`translate(${sx(0.47)}, ${sy(0.29)})`}>
+        <rect width="166" height="44" rx="4" fill="#FBF9F5" stroke="#E2DDD2" />
+        <line x1="10" y1="15" x2="26" y2="15" stroke="#C2410C" strokeWidth="2.4" />
+        <text x="33" y="18" fill="#161513" fontSize="10" fontFamily="IBM Plex Mono, monospace">
+          VaaniEval · {aucVaani.toFixed(3)}
         </text>
-        <line x1="8" y1="29" x2="22" y2="29" stroke="#f59e0b" strokeWidth="2" />
-        <text x="28" y="32" fill="#cbd5e1" fontSize="10" fontFamily="JetBrains Mono, monospace">
-          Vanilla WER {aucVanilla.toFixed(3)}
+        <line x1="10" y1="31" x2="26" y2="31" stroke="#8C857A" strokeWidth="1.8" strokeDasharray="4 2" />
+        <text x="33" y="34" fill="#5E5A52" fontSize="10" fontFamily="IBM Plex Mono, monospace">
+          Vanilla WER · {aucVanilla.toFixed(3)}
         </text>
       </g>
     </svg>
@@ -68,7 +89,7 @@ export function F0ContourChart({
   contourSt: number[];
   isQuestion: boolean | null;
 }) {
-  const W = 320;
+  const W = 340;
   const H = 138;
   const padL = 34;
   const padR = 12;
@@ -77,8 +98,8 @@ export function F0ContourChart({
 
   if (!contourSt.length) {
     return (
-      <div className="mono" style={{ padding: 20, textAlign: "center", color: "#5b6477", fontSize: 12 }}>
-        Unvoiced / too noisy for F0 contour
+      <div className="mono empty-mini">
+        Unvoiced or too noisy for F0 contour extraction
       </div>
     );
   }
@@ -90,36 +111,36 @@ export function F0ContourChart({
   const sx = (t: number) => padL + ((t - minT) / (maxT - minT)) * (W - padL - padR);
   const sy = (v: number) => H - padB - ((v - minY) / (maxY - minY)) * (H - padT - padB);
   const d = contourSt.map((v, i) => `${i === 0 ? "M" : "L"} ${sx(times[i] ?? minT).toFixed(1)} ${sy(v).toFixed(1)}`).join(" ");
-  const color = isQuestion ? "#38bdf8" : "#10b981";
+  const color = isQuestion ? "#1E40AF" : "#166534";
 
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} style={{ width: "100%", height: "auto", display: "block" }}>
-      <text x={padL} y={13} fill={color} fontSize="9.5" fontFamily="monospace">
-        Speaker-normalized F0 (semitones vs median)
+    <svg viewBox={`0 0 ${W} ${H}`} className="chart-svg">
+      <text x={padL} y={13} fill="#5E5A52" fontSize="9.5" fontFamily="IBM Plex Mono, monospace">
+        F0 pitch contour (semitones vs speaker median)
       </text>
-      <rect x={padL} y={padT} width={W - padL - padR} height={H - padT - padB} fill="#080a0f" stroke="#1e2330" rx="4" />
-      <line x1={padL} y1={sy(0)} x2={W - padR} y2={sy(0)} stroke="#334155" strokeDasharray="3 3" />
-      <text x={padL - 5} y={sy(0) + 3} fill="#64748b" fontSize="9" textAnchor="end" fontFamily="monospace">
+      <rect x={padL} y={padT} width={W - padL - padR} height={H - padT - padB} fill="#FBF9F5" stroke="#E2DDD2" rx="3" />
+      <line x1={padL} y1={sy(0)} x2={W - padR} y2={sy(0)} stroke="#CFC8B9" strokeDasharray="3 3" />
+      <text x={padL - 5} y={sy(0) + 3} fill="#847F75" fontSize="9" textAnchor="end" fontFamily="IBM Plex Mono, monospace">
         0st
       </text>
-      <path d={d} fill="none" stroke={color} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-      <text x={padL} y={H - 5} fill="#64748b" fontSize="9" fontFamily="monospace">
+      <path d={d} fill="none" stroke={color} strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" />
+      <text x={padL} y={H - 5} fill="#847F75" fontSize="9" fontFamily="IBM Plex Mono, monospace">
         {minT.toFixed(2)}s
       </text>
-      <text x={W - padR} y={H - 5} fill="#64748b" fontSize="9" textAnchor="end" fontFamily="monospace">
-        {maxT.toFixed(2)}s (end)
+      <text x={W - padR} y={H - 5} fill="#847F75" fontSize="9" textAnchor="end" fontFamily="IBM Plex Mono, monospace">
+        {maxT.toFixed(2)}s
       </text>
     </svg>
   );
 }
 
 export function PsdMiniChart({ freqs, db }: { freqs: number[]; db: number[] }) {
-  const W = 320;
-  const H = 112;
+  const W = 340;
+  const H = 116;
   const padL = 28;
-  const padR = 10;
-  const padT = 10;
-  const padB = 20;
+  const padR = 12;
+  const padT = 12;
+  const padB = 22;
   if (!freqs.length || !db.length) return null;
   const maxF = Math.max(...freqs, 4000);
   const minD = Math.min(...db) - 2;
@@ -130,20 +151,20 @@ export function PsdMiniChart({ freqs, db }: { freqs: number[]; db: number[] }) {
   const area = `${line} L ${sx(freqs[freqs.length - 1]).toFixed(1)} ${H - padB} L ${sx(freqs[0]).toFixed(1)} ${H - padB} Z`;
 
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} style={{ width: "100%", height: "auto", display: "block" }}>
-      <rect x={padL} y={padT} width={W - padL - padR} height={H - padT - padB} fill="#080a0f" stroke="#1e2330" rx="4" />
-      <line x1={sx(300)} y1={padT} x2={sx(300)} y2={H - padB} stroke="#38bdf8" strokeDasharray="2 3" opacity="0.55" />
-      <line x1={sx(3400)} y1={padT} x2={sx(3400)} y2={H - padB} stroke="#38bdf8" strokeDasharray="2 3" opacity="0.55" />
-      <path d={area} fill="rgba(59,130,246,0.16)" />
-      <path d={line} fill="none" stroke="#60a5fa" strokeWidth="1.6" />
-      <text x={sx(300) + 3} y={padT + 9} fill="#7dd3fc" fontSize="8" fontFamily="monospace">
+    <svg viewBox={`0 0 ${W} ${H}`} className="chart-svg">
+      <rect x={padL} y={padT} width={W - padL - padR} height={H - padT - padB} fill="#FBF9F5" stroke="#E2DDD2" rx="3" />
+      <line x1={sx(300)} y1={padT} x2={sx(300)} y2={H - padB} stroke="#C2410C" strokeDasharray="2 3" opacity="0.45" />
+      <line x1={sx(3400)} y1={padT} x2={sx(3400)} y2={H - padB} stroke="#C2410C" strokeDasharray="2 3" opacity="0.45" />
+      <path d={area} fill="rgba(22,21,19,0.06)" />
+      <path d={line} fill="none" stroke="#161513" strokeWidth="1.5" />
+      <text x={sx(300) + 3} y={padT + 9} fill="#847F75" fontSize="8" fontFamily="IBM Plex Mono, monospace">
         300Hz
       </text>
-      <text x={sx(3400) + 3} y={padT + 9} fill="#7dd3fc" fontSize="8" fontFamily="monospace">
+      <text x={sx(3400) + 3} y={padT + 9} fill="#847F75" fontSize="8" fontFamily="IBM Plex Mono, monospace">
         3.4kHz
       </text>
-      <text x={W / 2} y={H - 4} fill="#64748b" fontSize="9" textAnchor="middle" fontFamily="monospace">
-        Welch Power Spectral Density (Hz)
+      <text x={W / 2} y={H - 5} fill="#847F75" fontSize="9" textAnchor="middle" fontFamily="IBM Plex Mono, monospace">
+        Welch power spectral density (Hz)
       </text>
     </svg>
   );
