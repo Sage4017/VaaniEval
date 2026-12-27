@@ -1,6 +1,5 @@
 @import "tailwindcss";
-
-@custom-variant dark (&:is(.dark *));
+@custom-variant dark (&:where(.dark, .dark *));
 
 :root {
   color-scheme: light;
@@ -10,19 +9,19 @@
   --ink: #161513;
   --ink-soft: #5a554c;
   --ink-faint: #847e73;
-  --rule: #e0dad0;
-  --rule-strong: #c7bfb0;
+  --rule: #e2ddd2;
+  --rule-strong: #c9c1b2;
 
-  --terracotta: #c2410c;
-  --terracotta-soft: #f9ebe4;
-  --forest: #1f6b43;
-  --forest-soft: #e3f0e8;
-  --ochre: #9a5b06;
-  --ochre-soft: #f8eed8;
-  --indigo: #23408a;
-  --indigo-soft: #e7ecf7;
-  --brick: #9c2b23;
-  --brick-soft: #f7e4e2;
+  --terracotta: #2563eb;
+  --terracotta-soft: #e8f0fe;
+  --forest: #15803d;
+  --forest-soft: #e4f4ea;
+  --ochre: #b45309;
+  --ochre-soft: #fef2dc;
+  --indigo: #1d4ed8;
+  --indigo-soft: #e8f0fe;
+  --brick: #b91c1c;
+  --brick-soft: #fee8e8;
 
   /* shadcn semantic tokens */
   --background: var(--paper);
@@ -31,8 +30,8 @@
   --card-foreground: var(--ink);
   --popover: var(--sheet);
   --popover-foreground: var(--ink);
-  --primary: var(--ink);
-  --primary-foreground: var(--paper);
+  --primary: #2563eb;
+  --primary-foreground: #ffffff;
   --secondary: var(--stone);
   --secondary-foreground: var(--ink);
   --muted: var(--stone);
@@ -43,11 +42,39 @@
   --destructive-foreground: #ffffff;
   --border: var(--rule);
   --input: var(--rule-strong);
-  --ring: var(--terracotta);
-  --radius: 0.625rem;
+  --ring: #2563eb;
+  --radius: 0.75rem;
 
-  /* Archival inline SVG paper grain (zero network request) */
-  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.92' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .045 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.92' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .035 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* Matte charcoal dark mode — zero neon glow, inspired by PaceUI blocks */
+.dark {
+  color-scheme: dark;
+  --paper: #0b0c0e;
+  --sheet: #121316;
+  --stone: #1a1c21;
+  --ink: #f2f3f5;
+  --ink-soft: #a0a5b1;
+  --ink-faint: #6c7280;
+  --rule: #23262d;
+  --rule-strong: #323640;
+
+  --terracotta: #2f81f7;
+  --terracotta-soft: rgba(47, 129, 247, 0.14);
+  --forest: #22c55e;
+  --forest-soft: rgba(34, 197, 94, 0.14);
+  --ochre: #f59e0b;
+  --ochre-soft: rgba(245, 158, 11, 0.15);
+  --indigo: #60a5fa;
+  --indigo-soft: rgba(59, 130, 246, 0.16);
+  --brick: #ef4444;
+  --brick-soft: rgba(239, 68, 68, 0.15);
+
+  --primary: #2f81f7;
+  --primary-foreground: #ffffff;
+  --ring: #2f81f7;
+  --grain: none;
 }
 
 @theme inline {
@@ -110,7 +137,7 @@
     overflow-x: clip;
   }
   body {
-    @apply bg-background font-sans text-[15px] leading-relaxed text-foreground antialiased;
+    @apply bg-background font-sans text-[14.5px] leading-relaxed text-foreground antialiased;
     background-image: var(--grain);
     background-repeat: repeat;
     overflow-x: clip;
@@ -118,27 +145,15 @@
   h1,
   h2,
   h3 {
-    @apply font-display tracking-tight;
+    @apply tracking-tight;
   }
   button {
     cursor: pointer;
   }
 }
 
-.paper-grain {
-  background-image: var(--grain);
-  background-repeat: repeat;
-}
-
 .tabular {
   font-variant-numeric: tabular-nums;
-}
-
-.fade-wordmark {
-  background: linear-gradient(to bottom, rgba(22, 21, 19, 0.14) 0%, rgba(22, 21, 19, 0) 92%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
 }
 
 @media (prefers-reduced-motion: reduce) {
