@@ -1,0 +1,94 @@
+[
+  {
+    "slug": "hi_retry",
+    "language": "hi-IN",
+    "action": "RETRY",
+    "model": "bulbul:v3",
+    "text": "Thoda shor aa raha hai, kya aap ek baar phir se bol sakte hain?",
+    "audio_url": "/demo/prompts/hi_retry.mp3",
+    "spectral": {
+      "duration_s": 2.987,
+      "sample_rate": 16000,
+      "rms_db": -14.67,
+      "snr_est_db": 50.0,
+      "low_freq_ratio": 0.4447,
+      "phone_band_ratio": 0.5515,
+      "high_freq_ratio": 0.0038,
+      "spectral_centroid_hz": 407.1,
+      "spectral_bandwidth_hz": 442.8,
+      "spectral_flatness": 0.0188,
+      "hum_50hz_zscore": 0.91,
+      "clipping_ratio": 0.0,
+      "zero_crossing_rate": 0.09
+    }
+  },
+  {
+    "slug": "hi_confirm",
+    "language": "hi-IN",
+    "action": "CONFIRM",
+    "model": "bulbul:v3",
+    "text": "Just confirm kar raha hoon — kya aap ye pooch rahe hain ya confirm kar rahe hain?",
+    "audio_url": "/demo/prompts/hi_confirm.mp3",
+    "spectral": {
+      "duration_s": 3.925,
+      "sample_rate": 16000,
+      "rms_db": -13.36,
+      "snr_est_db": 50.0,
+      "low_freq_ratio": 0.6525,
+      "phone_band_ratio": 0.3444,
+      "high_freq_ratio": 0.0031,
+      "spectral_centroid_hz": 348.8,
+      "spectral_bandwidth_hz": 384.7,
+      "spectral_flatness": 0.0125,
+      "hum_50hz_zscore": 2.15,
+      "clipping_ratio": 0.0,
+      "zero_crossing_rate": 0.0619
+    }
+  },
+  {
+    "slug": "mr_retry",
+    "language": "mr-IN",
+    "action": "RETRY",
+    "model": "bulbul:v3",
+    "text": "Thoda aawaj yet aahe, krupya ekda parat sangal ka?",
+    "audio_url": "/demo/prompts/mr_retry.mp3",
+    "spectral": {
+      "duration_s": 3.072,
+      "sample_rate": 16000,
+      "rms_db": -14.09,
+      "snr_est_db": 50.0,
+      "low_freq_ratio": 0.4945,
+      "phone_band_ratio": 0.5022,
+      "high_freq_ratio": 0.0034,
+      "spectral_centroid_hz": 388.4,
+      "spectral_bandwidth_hz": 396.2,
+      "spectral_flatness": 0.013,
+      "hum_50hz_zscore": 0.59,
+      "clipping_ratio": 0.0,
+      "zero_crossing_rate": 0.0546
+    }
+  },
+  {
+    "slug": "en_retry",
+    "language": "en-IN",
+    "action": "RETRY",
+    "model": "bulbul:v3",
+    "text": "Sorry, there is some background noise — could you please repeat that once?",
+    "audio_url": "/demo/prompts/en_retry.mp3",
+    "spectral": {
+      "duration_s": 3.413,
+      "sample_rate": 16000,
+      "rms_db": -13.88,
+      "snr_est_db": 49.31,
+      "low_freq_ratio": 0.6343,
+      "phone_band_ratio": 0.3537,
+      "high_freq_ratio": 0.012,
+      "spectral_centroid_hz": 396.5,
+      "spectral_bandwidth_hz": 601.9,
+      "spectral_flatness": 0.0401,
+      "hum_50hz_zscore": 0.58,
+      "clipping_ratio": 5e-05,
+      "zero_crossing_rate": 0.1138
+    }
+  }
+]

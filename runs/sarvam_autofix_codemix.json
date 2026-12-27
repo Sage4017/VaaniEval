@@ -31,9 +31,9 @@
     },
     "latency_ms": {
       "n": 28,
-      "p50": 262.4,
-      "p90": 348.70000000000005,
-      "p95": 425.47999999999985,
+      "p50": 249.05,
+      "p90": 304.3,
+      "p95": 431.95999999999975,
       "p99": null
     }
   },
@@ -189,7 +189,7 @@
         "provider": "sarvam",
         "model": "saaras:v4",
         "text": "LibreOffice Impress में एक प्रस्तुति document बनाना और बुनियादी formatting के इस spoken tutorial में आपका स्वागत है।",
-        "latency_ms": 462.3,
+        "latency_ms": 294.7,
         "ttfb_ms": null,
         "http_status": 200,
         "cached": false,
@@ -198,7 +198,7 @@
         "estimated_credits": 0.049,
         "raw_meta": {
           "language_code": "hi-IN",
-          "request_id": "20261227_7a1b3636-18a0-4832-91ad-bee451de2742"
+          "request_id": "20261227_878ea3db-9bee-40d5-aa0e-5b008ed8031a"
         }
       },
       "vanilla_wer": 0.1579,
@@ -419,7 +419,7 @@
         "provider": "sarvam",
         "model": "saaras:v4",
         "text": "स्वागत है। इस tutorial में हम Impress window के भागों के बारे में सीखेंगे और कैसे slide insert करें और copy करें, font तथा font को format करना सीखेंगे।",
-        "latency_ms": 329.8,
+        "latency_ms": 495.8,
         "ttfb_ms": null,
         "http_status": 200,
         "cached": false,
@@ -428,7 +428,7 @@
         "estimated_credits": 0.049,
         "raw_meta": {
           "language_code": "hi-IN",
-          "request_id": "20261227_ec85542d-8524-44f3-880a-1f4794040574"
+          "request_id": "20261227_6f5c87ca-a09d-41c9-b58e-638f8157c268"
         }
       },
       "vanilla_wer": 0.3333,
@@ -749,7 +749,7 @@
         "provider": "sarvam",
         "model": "saaras:v4",
         "text": "यहाँ हम अपने operating system के रूप में GNU Linux और LibreOffice version 3.3.4 का उपयोग कर रहे हैं।",
-        "latency_ms": 289.3,
+        "latency_ms": 313.4,
         "ttfb_ms": null,
         "http_status": 200,
         "cached": false,
@@ -758,7 +758,7 @@
         "estimated_credits": 0.049,
         "raw_meta": {
           "language_code": "hi-IN",
-          "request_id": "20261227_4bb779b4-60fe-4e56-b588-eff124356aba"
+          "request_id": "20261227_a55290f1-e491-4010-b3ae-ce9b47a6f6aa"
         }
       },
       "vanilla_wer": 0.4211,
@@ -1084,7 +1084,7 @@
         "provider": "sarvam",
         "model": "saaras:v4",
         "text": "कर रहे हैं। चलिए अपनी प्रस्तुति sample Impress open करते हैं जिसे पिछले tutorial में बनाया।",
-        "latency_ms": 319.4,
+        "latency_ms": 289.7,
         "ttfb_ms": null,
         "http_status": 200,
         "cached": false,
@@ -1093,7 +1093,7 @@
         "estimated_credits": 0.049,
         "raw_meta": {
           "language_code": "hi-IN",
-          "request_id": "20261227_a12550fe-4c26-4398-85df-a094d67b39e8"
+          "request_id": "20261227_673cb509-d399-484b-aec5-10e94f940ef7"
         }
       },
       "vanilla_wer": 0.4,
@@ -1367,7 +1367,7 @@
         "provider": "sarvam",
         "model": "saaras:v4",
         "text": "में बनाया था। चलिए देखते हैं कि screen पर क्या-क्या है।",
-        "latency_ms": 168.0,
+        "latency_ms": 217.3,
         "ttfb_ms": null,
         "http_status": 200,
         "cached": false,
@@ -1376,7 +1376,7 @@
         "estimated_credits": 0.049,
         "raw_meta": {
           "language_code": "hi-IN",
-          "request_id": "20261227_22e0b335-7f37-4f53-8f4c-d96aacf018d0"
+          "request_id": "20261227_f38e3df8-16ad-4242-9f5a-12731b0020b3"
         }
       },
       "vanilla_wer": 0.4444,
@@ -1675,7 +1675,7 @@
         "provider": "sarvam",
         "model": "saaras:v4",
         "text": "मध्य में हम खाली जगह देखते हैं जो कि workspace है जहां हम काम करते हैं।",
-        "latency_ms": 230.4,
+        "latency_ms": 228.7,
         "ttfb_ms": null,
         "http_status": 200,
         "cached": false,
@@ -1684,7 +1684,7 @@
         "estimated_credits": 0.049,
         "raw_meta": {
           "language_code": "hi-IN",
-          "request_id": "20261227_c282957c-90ea-437f-a1d6-0af9d4be73b6"
+          "request_id": "20261227_152828c7-2056-4094-9e82-0a0935ebb585"
         }
       },
       "vanilla_wer": 0.4286,
@@ -1958,7 +1958,7 @@
         "provider": "sarvam",
         "model": "saaras:v4",
         "text": "हम काम करेंगे। जैसे कि आप देख सकते हैं, workspace में 5 tabs हैं जिन्हें",
-        "latency_ms": 291.5,
+        "latency_ms": 281.3,
         "ttfb_ms": null,
         "http_status": 200,
         "cached": false,
@@ -1967,7 +1967,7 @@
         "estimated_credits": 0.049,
         "raw_meta": {
           "language_code": "hi-IN",
-          "request_id": "20261227_61debf60-e4c0-437b-b16a-ee3860649f47"
+          "request_id": "20261227_5d97afb0-a51c-49d5-a905-0433c9de5ce7"
         }
       },
       "vanilla_wer": 0.4375,
@@ -2237,7 +2237,7 @@
         "provider": "sarvam",
         "model": "saaras:v4",
         "text": "जिन्हें view buttons कहते हैं। फिलहाल normal tab चुनित है।",
-        "latency_ms": 491.3,
+        "latency_ms": 212.9,
         "ttfb_ms": null,
         "http_status": 200,
         "cached": false,
@@ -2246,7 +2246,7 @@
         "estimated_credits": 0.049,
         "raw_meta": {
           "language_code": "hi-IN",
-          "request_id": "20261227_21a5bd4e-ff53-4bfd-94ff-7a17ecd9f644"
+          "request_id": "20261227_9ef38d66-f98b-4ae6-a4e2-483cb5dd99e7"
         }
       },
       "vanilla_wer": 1.4,
@@ -2506,7 +2506,7 @@
         "provider": "sarvam",
         "model": "saaras:v4",
         "text": "यह मुख्य view है अलग-अलग slide बनाने के लिए।",
-        "latency_ms": 234.2,
+        "latency_ms": 892.3,
         "ttfb_ms": null,
         "http_status": 200,
         "cached": false,
@@ -2515,7 +2515,7 @@
         "estimated_credits": 0.049,
         "raw_meta": {
           "language_code": "hi-IN",
-          "request_id": "20261227_2322846a-8895-405e-a845-234c655d54d0"
+          "request_id": "20261227_41fb4e40-a3fd-4cb8-a45b-5b496d683c40"
         }
       },
       "vanilla_wer": 0.4444,
@@ -2783,7 +2783,7 @@
         "provider": "sarvam",
         "model": "saaras:v4",
         "text": "Outline view प्रत्येक slide के outline format में विषय शीर्षक, bulleted और क्रमांकित सूचियाँ बताता है।",
-        "latency_ms": 330.5,
+        "latency_ms": 300.4,
         "ttfb_ms": null,
         "http_status": 200,
         "cached": false,
@@ -2792,7 +2792,7 @@
         "estimated_credits": 0.049,
         "raw_meta": {
           "language_code": "hi-IN",
-          "request_id": "20261227_b045e4e0-7dc9-4a34-a9bf-16ab246158e4"
+          "request_id": "20261227_52600ee2-1083-4218-b89f-aeeca9236858"
         }
       },
       "vanilla_wer": 0.0625,
@@ -3059,7 +3059,7 @@
         "provider": "sarvam",
         "model": "saaras:v4",
         "text": "Notes view प्रत्येक slide में note जोड़ने की सुविधा देता है जो कि प्रस्तुतीकरण के वक्त नज़र नहीं आते।",
-        "latency_ms": 259.2,
+        "latency_ms": 268.3,
         "ttfb_ms": null,
         "http_status": 200,
         "cached": false,
@@ -3068,7 +3068,7 @@
         "estimated_credits": 0.049,
         "raw_meta": {
           "language_code": "hi-IN",
-          "request_id": "20261227_67effb9e-3f10-42eb-9fdf-697f66969fcd"
+          "request_id": "20261227_54f7f3f1-c906-4a5d-a62a-934ab4aa318e"
         }
       },
       "vanilla_wer": 0.2778,
@@ -3360,7 +3360,7 @@
         "provider": "sarvam",
         "model": "saaras:v4",
         "text": "Handout view, slides को handout के रूप में print करने।",
-        "latency_ms": 206.3,
+        "latency_ms": 197.4,
         "ttfb_ms": null,
         "http_status": 200,
         "cached": false,
@@ -3369,7 +3369,7 @@
         "estimated_credits": 0.049,
         "raw_meta": {
           "language_code": "hi-IN",
-          "request_id": "20261227_33db1361-684f-4f07-b024-73c381406c1f"
+          "request_id": "20261227_83e6a7bd-8452-4f99-9ae9-802822ad2973"
         }
       },
       "vanilla_wer": 0.4286,
@@ -3650,8 +3650,8 @@
       "transcription": {
         "provider": "sarvam",
         "model": "saaras:v4",
-        "text": "print करने की सुविधा देता है। यहां हमें 1 page पर कितने slide print करने हैं इसका चुनाव कर सकते हैं।",
-        "latency_ms": 286.4,
+        "text": "print करने की सुविधा देता है। यहां हमें 1 page पर कितने slide print करने हैं, इसका चुनाव कर सकते हैं।",
+        "latency_ms": 280.8,
         "ttfb_ms": null,
         "http_status": 200,
         "cached": false,
@@ -3660,7 +3660,7 @@
         "estimated_credits": 0.049,
         "raw_meta": {
           "language_code": "hi-IN",
-          "request_id": "20261227_c64f87c7-4c32-4072-9538-d9343759198a"
+          "request_id": "20261227_e7ebbf58-4464-413e-88aa-b86507eef7f6"
         }
       },
       "vanilla_wer": 0.7333,
@@ -3970,7 +3970,7 @@
         "provider": "sarvam",
         "model": "saaras:v4",
         "text": "आप चुनाव कर सकते हैं। slide shorter view slides की thumbnail बताता है।",
-        "latency_ms": 239.1,
+        "latency_ms": 250.6,
         "ttfb_ms": null,
         "http_status": 200,
         "cached": false,
@@ -3979,7 +3979,7 @@
         "estimated_credits": 0.049,
         "raw_meta": {
           "language_code": "hi-IN",
-          "request_id": "20261227_a2e6e50b-9ee7-4342-91fc-8b86bc478c8c"
+          "request_id": "20261227_530ba936-6293-4d84-b412-14a3c009ba60"
         }
       },
       "vanilla_wer": 1.0,
@@ -4308,7 +4308,7 @@
         "provider": "sarvam",
         "model": "saaras:v4",
         "text": "nail बताता है। अब फिर से normal view button पर click करें।",
-        "latency_ms": 180.0,
+        "latency_ms": 189.6,
         "ttfb_ms": null,
         "http_status": 200,
         "cached": false,
@@ -4317,7 +4317,7 @@
         "estimated_credits": 0.049,
         "raw_meta": {
           "language_code": "hi-IN",
-          "request_id": "20261227_cf79cc5f-90d3-4212-92a4-4cf46a942222"
+          "request_id": "20261227_7c95b843-9dc0-4bac-a196-1e7c7c4eb5da"
         }
       },
       "vanilla_wer": 0.5,
@@ -4597,7 +4597,7 @@
         "provider": "sarvam",
         "model": "saaras:v4",
         "text": "बटन पर click करते हैं। screen की बाईं ओर आप slides pane देखते हैं। यह प्रस्तुति में slides के thumbnail सम्मिलित करता है।",
-        "latency_ms": 263.5,
+        "latency_ms": 286.4,
         "ttfb_ms": null,
         "http_status": 200,
         "cached": false,
@@ -4606,7 +4606,7 @@
         "estimated_credits": 0.049,
         "raw_meta": {
           "language_code": "hi-IN",
-          "request_id": "20261227_4a037eb4-0999-4388-a81d-fc42a0767a4a"
+          "request_id": "20261227_a27718cc-a83c-44f2-832b-fda2c0243dd8"
         }
       },
       "vanilla_wer": 0.4444,
@@ -4834,7 +4834,7 @@
         "provider": "sarvam",
         "model": "saaras:v4",
         "text": "दाएं तरफ task pane है जिसमें अनुभाग है।",
-        "latency_ms": 232.5,
+        "latency_ms": 230.9,
         "ttfb_ms": null,
         "http_status": 200,
         "cached": false,
@@ -4843,7 +4843,7 @@
         "estimated_credits": 0.049,
         "raw_meta": {
           "language_code": "hi-IN",
-          "request_id": "20261227_324c0db1-a884-48fb-b588-15bc0be24043"
+          "request_id": "20261227_a06f0290-8bc9-4e73-ac5e-8979a9d105ee"
         }
       },
       "vanilla_wer": 0.5,
@@ -5133,7 +5133,7 @@
         "provider": "sarvam",
         "model": "saaras:v4",
         "text": "Layout section में पहले से ही कुछ section.",
-        "latency_ms": 203.3,
+        "latency_ms": 162.9,
         "ttfb_ms": null,
         "http_status": 200,
         "cached": false,
@@ -5142,7 +5142,7 @@
         "estimated_credits": 0.049,
         "raw_meta": {
           "language_code": "hi-IN",
-          "request_id": "20261227_f10c9c66-2352-4233-908c-5b35793d35f1"
+          "request_id": "20261227_ad3eec88-0779-417d-a0d5-a6a16d4be5e1"
         }
       },
       "vanilla_wer": 0.4545,
@@ -5434,7 +5434,7 @@
         "provider": "sarvam",
         "model": "saaras:v4",
         "text": "ऐसे ही कुछ sample layouts मौजूद हैं। हम उनका उपयोग ऐसे ही कर सकते हैं या आवश्यकतानुसार कुछ बदलाव",
-        "latency_ms": 208.2,
+        "latency_ms": 236.7,
         "ttfb_ms": null,
         "http_status": 200,
         "cached": false,
@@ -5443,7 +5443,7 @@
         "estimated_credits": 0.049,
         "raw_meta": {
           "language_code": "hi-IN",
-          "request_id": "20261227_a05ac78c-4ffc-4754-b7d7-290032708479"
+          "request_id": "20261227_2f9040d7-340e-41ed-9354-c174e72e68c5"
         }
       },
       "vanilla_wer": 0.7778,
@@ -5749,7 +5749,7 @@
         "provider": "sarvam",
         "model": "saaras:v4",
         "text": "कुछ बदलाव करके उपयोग कर सकते हैं। जैसे-जैसे हम इन tutorials में आगे बढ़ेंगे, इन sections को विस्तार में देखेंगे।",
-        "latency_ms": 345.1,
+        "latency_ms": 288.2,
         "ttfb_ms": null,
         "http_status": 200,
         "cached": false,
@@ -5758,7 +5758,7 @@
         "estimated_credits": 0.049,
         "raw_meta": {
           "language_code": "hi-IN",
-          "request_id": "20261227_c1b1f87c-4b1f-4491-ab73-426c1e071ab7"
+          "request_id": "20261227_7df267ca-44c4-449d-aca2-7878ee7c52ae"
         }
       },
       "vanilla_wer": 0.6429,
@@ -6046,7 +6046,7 @@
         "provider": "sarvam",
         "model": "saaras:v4",
         "text": "तार में देखेंगे। चलिए अब सीखते हैं कि कैसे slide को insert करें यानी जोड़ें। slides pane में दूसरी slide पर click करके",
-        "latency_ms": 327.6,
+        "latency_ms": 251.4,
         "ttfb_ms": null,
         "http_status": 200,
         "cached": false,
@@ -6055,7 +6055,7 @@
         "estimated_credits": 0.049,
         "raw_meta": {
           "language_code": "hi-IN",
-          "request_id": "20261227_bdd3c17a-e5f9-4694-ad7f-165ef0ae4f82"
+          "request_id": "20261227_175e4283-63c2-4ec3-9990-aedc569eb3de"
         }
       },
       "vanilla_wer": 0.3636,
@@ -6343,7 +6343,7 @@
         "provider": "sarvam",
         "model": "saaras:v4",
         "text": "Click करके उसे चुनें। अब Insert और Slide पर Click करें।",
-        "latency_ms": 173.2,
+        "latency_ms": 184.8,
         "ttfb_ms": null,
         "http_status": 200,
         "cached": false,
@@ -6352,7 +6352,7 @@
         "estimated_credits": 0.049,
         "raw_meta": {
           "language_code": "hi-IN",
-          "request_id": "20261227_027ccbb2-34b2-4d79-91f6-ac80bdcf309c"
+          "request_id": "20261227_1497caad-ffb4-46f4-8f9b-e9666818d6be"
         }
       },
       "vanilla_wer": 0.7143,
@@ -6574,7 +6574,7 @@
         "provider": "sarvam",
         "model": "saaras:v4",
         "text": "करें। हम देखते हैं कि दूसरी slide के बाद एक नई खाली slide जुड़ गई है।",
-        "latency_ms": 228.9,
+        "latency_ms": 246.4,
         "ttfb_ms": null,
         "http_status": 200,
         "cached": false,
@@ -6583,7 +6583,7 @@
         "estimated_credits": 0.049,
         "raw_meta": {
           "language_code": "hi-IN",
-          "request_id": "20261227_1fcf0d76-8123-4b07-b79e-09ac4a164cc1"
+          "request_id": "20261227_6c353711-6de1-4e7e-a76b-3f345d789634"
         }
       },
       "vanilla_wer": 0.1333,
@@ -6900,7 +6900,7 @@
         "provider": "sarvam",
         "model": "saaras:v4",
         "text": "Slide पर शीर्षक लिखने के लिए text bar में click to add.",
-        "latency_ms": 261.3,
+        "latency_ms": 274.7,
         "ttfb_ms": null,
         "http_status": 200,
         "cached": false,
@@ -6909,7 +6909,7 @@
         "estimated_credits": 0.049,
         "raw_meta": {
           "language_code": "hi-IN",
-          "request_id": "20261227_bfe812b3-4055-4430-a2b2-59665a4d1c19"
+          "request_id": "20261227_54a258e3-c8ac-487b-b043-09b58dce9ea3"
         }
       },
       "vanilla_wer": 0.4,
@@ -7218,7 +7218,7 @@
         "provider": "sarvam",
         "model": "saaras:v4",
         "text": "Click to add title पर click करें। अब short term strategy type करें और text box के बाहर click करें।",
-        "latency_ms": 357.1,
+        "latency_ms": 209.4,
         "ttfb_ms": null,
         "http_status": 200,
         "cached": false,
@@ -7227,7 +7227,7 @@
         "estimated_credits": 0.049,
         "raw_meta": {
           "language_code": "hi-IN",
-          "request_id": "20261227_3ae5bb83-105d-4414-8bc8-2d1976f71294"
+          "request_id": "20261227_5b7599a9-fb1a-46cf-a0e4-b23f583fa396"
         }
       },
       "vanilla_wer": 0.6154,
@@ -7533,7 +7533,7 @@
         "provider": "sarvam",
         "model": "saaras:v4",
         "text": "बाहर click करें। अतः शीर्षक इस तरह से जोड़ें।",
-        "latency_ms": 222.7,
+        "latency_ms": 247.5,
         "ttfb_ms": null,
         "http_status": 200,
         "cached": false,
@@ -7542,7 +7542,7 @@
         "estimated_credits": 0.049,
         "raw_meta": {
           "language_code": "hi-IN",
-          "request_id": "20261227_2de4a6fb-1d16-4681-aad7-7d3b8fbab235"
+          "request_id": "20261227_7aaf0833-a4f3-44e1-a3af-46f24fac6a71"
         }
       },
       "vanilla_wer": 0.75,
@@ -7843,7 +7843,7 @@
         "provider": "sarvam",
         "model": "saaras:v4",
         "text": "इस तरह से जोड़ सकते हैं। यहां 2 तरीके हैं जिससे हम slide की प्रतिलिपि बना सकते हैं।",
-        "latency_ms": 301.3,
+        "latency_ms": 235.7,
         "ttfb_ms": null,
         "http_status": 200,
         "cached": false,
@@ -7852,7 +7852,7 @@
         "estimated_credits": 0.049,
         "raw_meta": {
           "language_code": "hi-IN",
-          "request_id": "20261227_a1c57b5f-a9e3-45ae-acfb-f4c1dc911c14"
+          "request_id": "20261227_81f00b50-c4ba-4b2f-81b1-c145047fc2e0"
         }
       },
       "vanilla_wer": 0.8462,
@@ -8158,7 +8158,7 @@
         "provider": "sarvam",
         "model": "saaras:v4",
         "text": "बना सकते हैं। पहले तरीके को देखते हैं। Insert पर click करें और फिर Duplicate Slide पर।",
-        "latency_ms": 278.6,
+        "latency_ms": 203.7,
         "ttfb_ms": null,
         "http_status": 200,
         "cached": false,
@@ -8167,7 +8167,7 @@
         "estimated_credits": 0.049,
         "raw_meta": {
           "language_code": "hi-IN",
-          "request_id": "20261227_a1e5acba-ec5e-472a-b4da-185acdfb8a07"
+          "request_id": "20261227_3b46bdfa-97b1-4574-a402-63d9b56a8a5e"
         }
       },
       "vanilla_wer": 0.4375,

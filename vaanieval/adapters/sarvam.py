@@ -189,7 +189,7 @@ class SarvamClient:
             self.cache.set(cache_key, "sarvam", model, out, estimated_credits=est)
         return out
 
-    def text_to_speech(self, text: str, target_language_code: str = "hi-IN", speaker: str = "anushka", model: str = "bulbul:v4-flash") -> dict[str, Any]:
+    def text_to_speech(self, text: str, target_language_code: str = "hi-IN", speaker: str = "aayan_hi_conversational", model: str = "bulbul:v4-flash") -> dict[str, Any]:
         if not self.configured:
             return {"error": "MissingAPIKey"}
         resp = self._post_with_retry(

@@ -233,3 +233,13 @@ export interface GuardBench {
   p95_ms: number;
   max_ms: number;
 }
+
+export interface TtsAuditItem {
+  slug: string;
+  language: string;
+  action: GuardAction;
+  model: string;
+  text: string;
+  audio_url: string;
+  spectral: SpectralFeatures;
+}

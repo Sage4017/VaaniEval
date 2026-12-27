@@ -74,34 +74,50 @@ def fetch_indic_diarbench_slice(
 
     for lang in languages:
         lang_code = "hi-IN" if lang == "Hindi" else "mr-IN"
-        try:
-            with httpx.Client(timeout=25.0) as client:
-                resp = client.get(
-                    HF_ROWS_URL,
-                    params={"dataset": "sarvamai/indic-diarbench", "config": lang, "split": "test", "offset": 0, "length": 10},
-                    headers={"User-Agent": "vaanieval/1.0"},
-                )
-                resp.raise_for_status()
-                rows = resp.json().get("rows", [])
-        except Exception as exc:
-            print(f"[warn] Indic-DiarBench {lang} fetch failed: {exc}")
+        rows = []
+        for offset in (0, 15):
+            try:
+                with httpx.Client(timeout=25.0) as client:
+                    resp = client.get(
+                        HF_ROWS_URL,
+                        params={"dataset": "sarvamai/indic-diarbench", "config": lang, "split": "test", "offset": offset, "length": 15},
+                        headers={"User-Agent": "vaanieval/1.0"},
+                    )
+                    if resp.status_code != 200:
+                        break
+                    batch = resp.json().get("rows", [])
+                    if not batch:
+                        break
+                    rows.extend(batch)
+            except Exception as exc:
+                print(f"[warn] Indic-DiarBench {lang} offset={offset} fetch failed: {exc}")
+                break
+
+        if not rows:
             continue
 
-        # Prefer distinct recording_ids for leak-free GroupKFold!
+        # Rank recordings by count of valid '?' turns so Hindi & Marathi '?' stay balanced!
+        def _q_score(rw: dict) -> int:
+            segs = (rw.get("row") or {}).get("annotated_transcript") or []
+            return sum(
+                1 for s in segs
+                if "?" in str(s.get("transcript", "")) and 1.6 <= float(s.get("end_time", 0)) - float(s.get("start_time", 0)) <= 12.0
+            )
+
+        ranked_rows = sorted(rows, key=_q_score, reverse=True)
         seen_recs: set[str] = set()
         picked_rows = []
-        for rw in rows:
+        for rw in ranked_rows:
             row = rw.get("row", {})
             rec_id = str(row.get("recording_id", ""))
             if not rec_id or rec_id in seen_recs:
-                # Allow reusing if we still need more recordings
                 continue
             seen_recs.add(rec_id)
             picked_rows.append(row)
             if len(picked_rows) >= max_recordings_per_lang:
                 break
         if len(picked_rows) < max_recordings_per_lang:
-            for rw in rows:
+            for rw in ranked_rows:
                 row = rw.get("row", {})
                 if row not in picked_rows:
                     picked_rows.append(row)

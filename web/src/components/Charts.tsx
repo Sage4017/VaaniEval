@@ -69,10 +69,10 @@ export function F0ContourChart({
   isQuestion: boolean | null;
 }) {
   const W = 320;
-  const H = 128;
+  const H = 138;
   const padL = 34;
   const padR = 12;
-  const padT = 16;
+  const padT = 24;
   const padB = 22;
 
   if (!contourSt.length) {
@@ -94,6 +94,9 @@ export function F0ContourChart({
 
   return (
     <svg viewBox={`0 0 ${W} ${H}`} style={{ width: "100%", height: "auto", display: "block" }}>
+      <text x={padL} y={13} fill={color} fontSize="9.5" fontFamily="monospace">
+        Speaker-normalized F0 (semitones vs median)
+      </text>
       <rect x={padL} y={padT} width={W - padL - padR} height={H - padT - padB} fill="#080a0f" stroke="#1e2330" rx="4" />
       <line x1={padL} y1={sy(0)} x2={W - padR} y2={sy(0)} stroke="#334155" strokeDasharray="3 3" />
       <text x={padL - 5} y={sy(0) + 3} fill="#64748b" fontSize="9" textAnchor="end" fontFamily="monospace">
@@ -105,9 +108,6 @@ export function F0ContourChart({
       </text>
       <text x={W - padR} y={H - 5} fill="#64748b" fontSize="9" textAnchor="end" fontFamily="monospace">
         {maxT.toFixed(2)}s (end)
-      </text>
-      <text x={padL + 6} y={padT + 11} fill={color} fontSize="9.5" fontFamily="monospace">
-        Speaker-normalized F0 (semitones vs median)
       </text>
     </svg>
   );

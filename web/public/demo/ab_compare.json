@@ -28,6 +28,6 @@
   "cand_vanilla_wer": 0.5196,
   "base_fair_wer": 0.674,
   "cand_fair_wer": 0.5088,
-  "base_lat_p50": 266.70000000000005,
-  "cand_lat_p50": 262.4
+  "base_lat_p50": 264.9,
+  "cand_lat_p50": 249.05
 }

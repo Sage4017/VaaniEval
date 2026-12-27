@@ -1,12 +1,14 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity,
   AudioWaveform,
   Check,
   Copy,
   ListFilter,
+  Mic,
   ShieldCheck,
   Sparkles,
+  Square,
   Upload,
   Wrench,
 } from "lucide-react";
@@ -20,6 +22,7 @@ import type {
   KeytermFix,
   ModelCard,
   RunPayload,
+  TtsAuditItem,
 } from "./types";
 
 type TabKey = "overview" | "inspector" | "autofix" | "guard";
@@ -36,6 +39,10 @@ function actionClass(action: string): string {
   if (action === "CONFIRM") return "amber";
   if (action === "RETRY" || action === "ESCALATE") return "red";
   return "";
+}
+
+function cleanDisplay(text: string): string {
+  return (text || "").replace(/\([A-Za-z0-9\s\-]+\)/g, "").replace(/\s{2,}/g, " ").trim();
 }
 
 const SDK_SNIPPET = `from vaanieval import VaaniGuard
@@ -57,6 +64,7 @@ export default function App() {
   const [bench, setBench] = useState<GuardBench | null>(null);
   const [abCompare, setAbCompare] = useState<ABCompareReport | null>(null);
   const [judgeStab, setJudgeStab] = useState<JudgeStabilityReport | null>(null);
+  const [ttsAudit, setTtsAudit] = useState<TtsAuditItem[]>([]);
   const [liveMode, setLiveMode] = useState(false);
 
   const [filter, setFilter] = useState("ALL");
@@ -71,6 +79,10 @@ export default function App() {
   const [liveResult, setLiveResult] = useState<any>(null);
   const [liveBusy, setLiveBusy] = useState(false);
   const [liveErr, setLiveErr] = useState("");
+  const [recording, setRecording] = useState(false);
+  const [demoSampleId, setDemoSampleId] = useState<string>("");
+  const mediaRecRef = useRef<MediaRecorder | null>(null);
+  const chunksRef = useRef<Blob[]>([]);
 
   useEffect(() => {
     Promise.all([
@@ -81,8 +93,9 @@ export default function App() {
       fetch("/demo/guard_bench.json").then((r) => (r.ok ? r.json() : null)),
       fetch("/demo/ab_compare.json").then((r) => (r.ok ? r.json() : null)),
       fetch("/demo/judge_stability.json").then((r) => (r.ok ? r.json() : null)),
+      fetch("/demo/tts_audit.json").then((r) => (r.ok ? r.json() : [])),
       fetch("/api/health").then((r) => (r.ok ? r.json() : null)).catch(() => null),
-    ]).then(([rData, cData, mData, kData, bData, abData, jsData, health]) => {
+    ]).then(([rData, cData, mData, kData, bData, abData, jsData, ttsData, health]) => {
       setRun(rData);
       setCal(cData);
       setCard(mData);
@@ -90,7 +103,10 @@ export default function App() {
       setBench(bData);
       setAbCompare(abData);
       setJudgeStab(jsData);
+      setTtsAudit(Array.isArray(ttsData) ? ttsData : []);
       setLiveMode(Boolean(health && health.mode === "live"));
+      const firstPlayable = (rData?.results ?? []).find((x: EvalResult) => x.audio_public_url);
+      if (firstPlayable) setDemoSampleId(firstPlayable.clip.id);
       if (rData?.top_triage_ids?.[0]) {
         setSelectedId(rData.top_triage_ids[0]);
       } else if (rData?.results?.[0]) {
@@ -168,6 +184,66 @@ export default function App() {
     } finally {
       setLiveBusy(false);
     }
+  }
+
+  async function toggleMicRecording() {
+    setLiveErr("");
+    if (recording && mediaRecRef.current) {
+      mediaRecRef.current.stop();
+      setRecording(false);
+      return;
+    }
+    if (!liveMode) {
+      setLiveErr("Mic live scoring needs local FastAPI — run `vaanieval serve` locally, or pick a real bundled clip below.");
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      chunksRef.current = [];
+      const mr = new MediaRecorder(stream);
+      mediaRecRef.current = mr;
+      mr.ondataavailable = (ev) => {
+        if (ev.data.size > 0) chunksRef.current.push(ev.data);
+      };
+      mr.onstop = async () => {
+        stream.getTracks().forEach((t) => t.stop());
+        const blob = new Blob(chunksRef.current, { type: "audio/webm" });
+        const file = new File([blob], "mic_capture.webm", { type: "audio/webm" });
+        await handleFilePredict(file);
+      };
+      mr.start();
+      setRecording(true);
+    } catch (e: any) {
+      setLiveErr(`Mic error: ${e?.message ?? e}`);
+    }
+  }
+
+  function simulateBundledGuard(clipId: string) {
+    const r = results.find((x) => x.clip.id === clipId);
+    if (!r || !r.spectral) return;
+    const prob = Math.min(0.99, Math.max(0.02, r.triage_score * 0.72));
+    const qProb = r.question_prob ?? 0.25;
+    let action: "PROCEED" | "CONFIRM" | "RETRY" = "PROCEED";
+    let reply = "";
+    if (prob >= Math.max(tau + 0.25, 0.55) || r.spectral.snr_est_db < 10) {
+      action = "RETRY";
+      reply = ttsAudit.find((t) => t.language === r.clip.language && t.action === "RETRY")?.text ?? "Thoda shor aa raha hai, kya aap ek baar phir se bol sakte hain?";
+    } else if ((qProb >= 0.35 && qProb <= 0.68) || prob >= tau) {
+      action = "CONFIRM";
+      reply = ttsAudit.find((t) => t.action === "CONFIRM")?.text ?? "Just confirm kar raha hoon — kya aap ye pooch rahe hain ya confirm kar rahe hain?";
+    }
+    setLiveResult({
+      decision: {
+        action,
+        risk_score: prob,
+        risk_threshold: tau,
+        latency_ms: bench?.p50_ms ?? 26.0,
+        reasons: r.reasons,
+        suggested_reply: reply,
+      },
+      audio_url: r.audio_public_url,
+      clip_ref: r.clip.reference_text,
+    });
   }
 
   const pa = card?.prosody_ablation;
@@ -305,9 +381,9 @@ export default function App() {
                   </p>
                   <div className="transcript-box">
                     {heroClip.clip.prev_turn_text && (
-                      <div className="prev">Prev turn: &ldquo;{heroClip.clip.prev_turn_text}&rdquo;</div>
+                      <div className="prev">Prev turn: &ldquo;{cleanDisplay(heroClip.clip.prev_turn_text)}&rdquo;</div>
                     )}
-                    <div className="cur">&ldquo;{heroClip.clip.reference_text}&rdquo;</div>
+                    <div className="cur">&ldquo;{cleanDisplay(heroClip.clip.reference_text)}&rdquo;</div>
                     {heroClip.transcription && heroClip.transcription.text && (
                       <div className="prev" style={{ marginTop: 6, color: "#93c5fd" }}>
                         saaras:v4: &ldquo;{heroClip.transcription.text}&rdquo;
@@ -876,6 +952,30 @@ vaanieval train-predictor --run runs/baseline.json --out models/`}</pre>
                 />
               </label>
 
+              <div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap", alignItems: "center" }}>
+                <button className={`btn ${recording ? "primary" : ""}`} onClick={toggleMicRecording}>
+                  {recording ? <Square size={13} /> : <Mic size={13} />}
+                  {recording ? "Stop & Score Mic" : "Record Mic Live"}
+                </button>
+                <select
+                  className="field"
+                  style={{ flex: 1, minWidth: 180 }}
+                  value={demoSampleId}
+                  onChange={(e) => setDemoSampleId(e.target.value)}
+                >
+                  {results
+                    .filter((x) => x.audio_public_url)
+                    .map((x) => (
+                      <option key={x.clip.id} value={x.clip.id}>
+                        {x.clip.id} ({x.failure_bucket})
+                      </option>
+                    ))}
+                </select>
+                <button className="btn" onClick={() => simulateBundledGuard(demoSampleId)}>
+                  Test Clip (τ*={tau.toFixed(2)})
+                </button>
+              </div>
+
               {liveErr && (
                 <div className="notice" style={{ marginTop: 12, marginBottom: 0 }}>
                   {liveErr}
@@ -892,12 +992,45 @@ vaanieval train-predictor --run runs/baseline.json --out models/`}</pre>
                       {liveResult.decision.latency_ms} ms · risk {(liveResult.decision.risk_score * 100).toFixed(0)}%
                     </span>
                   </div>
+                  {liveResult.clip_ref && (
+                    <div className="prev" style={{ marginBottom: 4 }}>
+                      &ldquo;{liveResult.clip_ref}&rdquo;
+                    </div>
+                  )}
                   <div style={{ fontSize: 12.5, color: "#cbd5e1" }}>{liveResult.decision.reasons.join(" ")}</div>
                   {liveResult.decision.suggested_reply && (
                     <div style={{ fontSize: 12.5, color: "#fde68a", marginTop: 6 }}>
                       Reply: &ldquo;{liveResult.decision.suggested_reply}&rdquo;
                     </div>
                   )}
+                  {liveResult.audio_url && <audio controls src={liveResult.audio_url} preload="metadata" />}
+                </div>
+              )}
+
+              {ttsAudit.length > 0 && (
+                <div style={{ marginTop: 18 }}>
+                  <h4 className="card-title" style={{ fontSize: 13 }}>
+                    Audited VaaniGuard Voice Prompts ({ttsAudit[0].model})
+                  </h4>
+                  <p className="card-desc" style={{ marginBottom: 10 }}>
+                    Generated live on Sarvam TTS &amp; audited with our Fourier analyzer.
+                  </p>
+                  <div style={{ display: "grid", gap: 8 }}>
+                    {ttsAudit.map((item) => (
+                      <div key={item.slug} className="stat-box" style={{ padding: "10px 12px" }}>
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                          <span className={`pill ${actionClass(item.action)}`}>
+                            {item.language} · {item.action}
+                          </span>
+                          <span className="mono" style={{ fontSize: 10.5, color: "#8b94a7" }}>
+                            SNR {item.spectral.snr_est_db.toFixed(1)} dB · {item.spectral.duration_s.toFixed(1)}s
+                          </span>
+                        </div>
+                        <div style={{ fontSize: 12, color: "#cbd5e1", marginTop: 6 }}>&ldquo;{item.text}&rdquo;</div>
+                        <audio controls src={item.audio_url} preload="metadata" />
+                      </div>
+                    ))}
+                  </div>
                 </div>
               )}
             </div>
