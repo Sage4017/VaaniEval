@@ -19,6 +19,5 @@ jobs:
         run: pytest
       - name: Run evaluator meta-calibration gate
         run: vaanieval calibrate --out runs/ci_calibration.json
-      # Uncomment when baseline.json + candidate.json are committed or fetched from artifacts:
-      # - name: 3-state statistical regression gate (exit 1 on significant regression)
-      #   run: vaanieval compare runs/baseline.json runs/candidate.json --min-practical-drop 0.02
+      - name: 3-state statistical regression gate (exit 1 on significant regression)
+        run: vaanieval compare runs/sarvam_baseline.json runs/sarvam_autofix_codemix.json --min-practical-drop 0.02
