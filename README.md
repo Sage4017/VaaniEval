@@ -23,21 +23,24 @@ All datasets are **balanced, ungated `CC-BY-4.0` real Indian speech corpora** pu
 | **`saaras:v4` STT Latency** | **`p50 = 264.9 ms` · `p90 = 358.4 ms` · `p95 = 447.7 ms`** | `p99` suppressed per policy (`n < 300`) |
 | **`VaaniGuard` CPU Latency (40 runs)** | **`p50 = 21.1 ms` · `p95 = 22.7 ms` · `max = 26.1 ms`** | **12.5× faster than STT → `~0 ms` net added call latency** |
 
-### 2. Live Auto-Fix A/B Lift (`MUCS-Hinglish`: `transcribe` → `codemix` + Top 25 Auto-Extracted `keyterms`)
+### 2. Clean 3-Arm Ablation (`MUCS-Hinglish`, `n = 28` real 16 kHz code-mixed clips)
 
-| Metric | Baseline (`transcribe`) | Auto-Fix (`codemix` + 25 keyterms) | Delta |
-| :--- | :---: | :---: | :---: |
-| **Vanilla WER** | `68.4%` | **`52.0%`** | **`-16.4 pp`** |
-| **Fair Indic WER (`nWER`)** | `67.4%` | **`50.9%`** | **`-16.5 pp`** |
-| **Pass Rate (`Fixed / Regressed`)** | `0.0%` | **`10.7%` (`+3 / -0`)** | `+10.7 pp` *(Exact McNemar `p = 0.250`, `n=28`, `n_eff=5.5`)* |
-| **Median Latency** | `264.9 ms` | **`249.1 ms`** | `-15.8 ms` |
+Separates **mode switching** from **Auto-Fix `keyterms`** so we never overclaim what moved accuracy:
+
+| Arm | Vanilla WER | Fair Indic WER (`nWER`) | Pass Rate | Median Latency |
+| :--- | :---: | :---: | :---: | :---: |
+| **Arm A:** `transcribe` (no keyterms) | `68.4%` | `67.4%` | `0.0%` | `287.6 ms` |
+| **Arm B:** `codemix` ONLY (no keyterms) | `52.2%` | **`51.1%`** (`-16.3 pp`) | **`10.7%`** | `271.0 ms` |
+| **Arm C:** `codemix` + 25 Auto-Fix `keyterms` | **`52.0%`** | **`50.9%`** (`-0.2 pp` extra) | **`10.7%`** | **`250.6 ms`** |
+
+> **Key empirical finding:** **`98.6%`** of the `-16.5 pp` Hinglish WER drop came from switching `mode=transcribe → mode=codemix` — *not* from `keyterms` (`C vs B` = **`INCONCLUSIVE`**, Exact McNemar `p = 1.0`). Our 3-arm gate caught that automatically instead of falsely crediting `keyterms`!
 
 *Top auto-extracted keyterms:* `slide`, `view`, `slides`, `click`, `tutorial`, `tuna`, `non-veg`, `fry`, `impress`, `beginner` (full 50 saved in `runs/keyterms.json`).
 
-### 3. Live `bulbul` Regional Prompt Audio Audit + `mayura:v1` + `sarvam-105b` Judge
+### 3. Live `bulbul:v4-flash` Regional Prompt Audio Audit + `mayura:v1` + `sarvam-105b` Judge
 
-* **4 Playable Regional Guardrail Prompts (`web/public/demo/prompts/`, Fourier-audited):**
-  * `hi-IN RETRY` (`2.99s`, **`SNR 50.0 dB`**, `hum_z 0.91`) · `hi-IN CONFIRM` (`3.93s`, **`SNR 50.0 dB`**, `hum_z 2.15`) · `mr-IN RETRY` (`3.07s`, **`SNR 50.0 dB`**, `hum_z 0.59`) · `en-IN RETRY` (`3.41s`, **`SNR 49.3 dB`**, `>3.4 kHz 1.20%`, `hum_z 0.58`). *(Generated via `bulbul:v3` fallback after catching `bulbul:v4-flash` speaker compatibility — default updated to `aayan_hi_conversational`.)*
+* **4 Native `bulbul:v4-flash` (`aayan_hi_conversational`) Playable Prompts (`web/public/demo/prompts/`, zero fallback):**
+  * `hi-IN RETRY` (`2.80s`, **`SNR 34.4 dB`**) · `hi-IN CONFIRM` (`4.00s`, **`SNR 42.4 dB`**) · `mr-IN RETRY` (`3.76s`, **`SNR 50.0 dB`**) · `en-IN RETRY` (`2.88s`, **`SNR 17.2 dB`**).
 * **`mayura:v1` Translate:** Verified live `HTTP 200` for cross-script Marathi → English checks.
 * **`sarvam-105b` Judge Determinism (`temp=0`, 2× per pair):** **`0%` flip rate**:
   * `"मुझे पाँच सौ रुपये चाहिए"` vs `"मुझे 500 रुपये चाहिए"` → **`True`** ✅

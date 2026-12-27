@@ -239,7 +239,44 @@ export interface TtsAuditItem {
   language: string;
   action: GuardAction;
   model: string;
+  speaker?: string;
   text: string;
   audio_url: string;
   spectral: SpectralFeatures;
+}
+
+export interface ThreeArmArm {
+  key: string;
+  label: string;
+  vanilla_wer: number;
+  fair_wer: number;
+  pass_rate: number;
+  lat_p50_ms: number;
+}
+
+export interface ThreeArmExample {
+  id: string;
+  ref: string;
+  audio_file: string;
+  spectrogram_file: string;
+  arm_a_text: string;
+  arm_a_wer: number;
+  arm_b_text: string;
+  arm_b_wer: number;
+  arm_c_text: string;
+  arm_c_wer: number;
+  total_gain: number;
+  kt_gain: number;
+  has_audio?: boolean;
+}
+
+export interface ThreeArmAblation {
+  cohort: string;
+  arms: ThreeArmArm[];
+  delta_mode_only_fair_wer: number;
+  delta_keyterms_only_fair_wer: number;
+  delta_total_fair_wer: number;
+  gate_c_vs_a: { status: string; exit_code: number; delta: number; reason: string; mcnemar?: { p_value: number } };
+  gate_c_vs_b: { status: string; exit_code: number; delta: number; reason: string; mcnemar?: { p_value: number } };
+  top_examples: ThreeArmExample[];
 }

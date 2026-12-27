@@ -1,0 +1,147 @@
+{
+  "cohort": "MUCS-Hinglish (n=28 real 16 kHz code-mixed clips)",
+  "arms": [
+    {
+      "key": "transcribe",
+      "label": "Arm A: transcribe (no keyterms)",
+      "vanilla_wer": 0.6838,
+      "fair_wer": 0.674,
+      "pass_rate": 0.0,
+      "lat_p50_ms": 287.6
+    },
+    {
+      "key": "codemix_only",
+      "label": "Arm B: codemix ONLY (no keyterms)",
+      "vanilla_wer": 0.5219,
+      "fair_wer": 0.5111,
+      "pass_rate": 0.1071,
+      "lat_p50_ms": 271.0
+    },
+    {
+      "key": "codemix_keyterms",
+      "label": "Arm C: codemix + 25 Auto-Fix keyterms",
+      "vanilla_wer": 0.5196,
+      "fair_wer": 0.5088,
+      "pass_rate": 0.1071,
+      "lat_p50_ms": 250.6
+    }
+  ],
+  "delta_mode_only_fair_wer": -0.1629,
+  "delta_keyterms_only_fair_wer": -0.0023,
+  "delta_total_fair_wer": -0.1652,
+  "gate_c_vs_a": {
+    "status": "PASS",
+    "exit_code": 0,
+    "delta": 0.10714285714285714,
+    "ci_low": 0.10714285714285714,
+    "ci_high": 0.10714285714285714,
+    "mcnemar": {
+      "n": 28,
+      "b_a_only": 0,
+      "c_b_only": 3,
+      "discordant": 3,
+      "p_value": 0.25,
+      "delta": 0.10714285714285714
+    },
+    "n_pairs": 28,
+    "n_eff": 5.544554455445545,
+    "reason": "Non-inferior (delta +10.7 pp, 95% CI [10.7, 10.7]).",
+    "base_pass_rate": 0.0,
+    "cand_pass_rate": 0.1071
+  },
+  "gate_c_vs_b": {
+    "status": "INCONCLUSIVE",
+    "exit_code": 0,
+    "delta": 0.0,
+    "ci_low": 0.0,
+    "ci_high": 0.0,
+    "mcnemar": {
+      "n": 28,
+      "b_a_only": 0,
+      "c_b_only": 0,
+      "discordant": 0,
+      "p_value": 1.0,
+      "delta": 0.0
+    },
+    "n_pairs": 28,
+    "n_eff": 5.544554455445545,
+    "reason": "Delta +0.0 pp spans zero (95% CI [0.0, 0.0], p=1.0000). Need ~1 paired clips to resolve +/-2 pp.",
+    "base_pass_rate": 0.1071,
+    "cand_pass_rate": 0.1071
+  },
+  "top_examples": [
+    {
+      "id": "mucs_103085_w5Jyq3XMbb3WwiKQ_0024",
+      "ref": "अब short term strategy type करें और text box के बाहर click करें",
+      "audio_file": "/demo/audio/mucs_103085_w5Jyq3XMbb3WwiKQ_0024.mp3",
+      "spectrogram_file": "mucs_103085_w5Jyq3XMbb3WwiKQ_0024.png",
+      "arm_a_text": "क्लिक टू ऐड टाइटल पर क्लिक करें। अब शॉर्ट टर्म स्ट्रेटजी टाइप करें और टेक्स्ट बॉक्स के बाहर क्लिक करें।",
+      "arm_a_wer": 1.1538,
+      "arm_b_text": "Click to add title पर click करें। अब short term strategy type करें और text box के बाहर click करें।",
+      "arm_b_wer": 0.6154,
+      "arm_c_text": "Click to add title पर click करें। अब short term strategy type करें और text box के बाहर click करें।",
+      "arm_c_wer": 0.6154,
+      "total_gain": 0.5384,
+      "kt_gain": 0.0,
+      "has_audio": true
+    },
+    {
+      "id": "mucs_103085_w5Jyq3XMbb3WwiKQ_0021",
+      "ref": "अब insert और slide पर click करें",
+      "audio_file": "/demo/audio/mucs_103085_w5Jyq3XMbb3WwiKQ_0021.mp3",
+      "spectrogram_file": "mucs_103085_w5Jyq3XMbb3WwiKQ_0021.png",
+      "arm_a_text": "क्लिक करके उसे चुनें। अब इंसर्ट और स्लाइड पर क्लिक करें।",
+      "arm_a_wer": 1.1429,
+      "arm_b_text": "Click करके उसे चुनें। अब Insert और Slide पर Click करें।",
+      "arm_b_wer": 0.7143,
+      "arm_c_text": "Click करके उसे चुनें। अब Insert और Slide पर Click करें।",
+      "arm_c_wer": 0.7143,
+      "total_gain": 0.4286,
+      "kt_gain": 0.0,
+      "has_audio": true
+    },
+    {
+      "id": "mucs_103085_w5Jyq3XMbb3WwiKQ_0014",
+      "ref": "अब फिर से normal view button पर click करते हैं",
+      "audio_file": "/demo/audio/mucs_103085_w5Jyq3XMbb3WwiKQ_0014.mp3",
+      "spectrogram_file": "mucs_103085_w5Jyq3XMbb3WwiKQ_0014.png",
+      "arm_a_text": "नेल बताता है। अब फिर से नॉर्मल व्यू बटन पर क्लिक करें।",
+      "arm_a_wer": 0.9,
+      "arm_b_text": "nail बताता है। अब फिर से normal view button पर click करें।",
+      "arm_b_wer": 0.5,
+      "arm_c_text": "nail बताता है। अब फिर से normal view button पर click करें।",
+      "arm_c_wer": 0.5,
+      "total_gain": 0.4,
+      "kt_gain": 0.0,
+      "has_audio": true
+    },
+    {
+      "id": "mucs_103085_w5Jyq3XMbb3WwiKQ_0009",
+      "ref": "outline view प्रत्येक slide के outline format में विषय शीर्षक bulleted और क्रमांकित सूचियाँ बताता है",
+      "audio_file": "/demo/audio/mucs_103085_w5Jyq3XMbb3WwiKQ_0009.mp3",
+      "spectrogram_file": "mucs_103085_w5Jyq3XMbb3WwiKQ_0009.png",
+      "arm_a_text": "आउटलाइन व्यू प्रत्येक स्लाइड के आउटलाइन फॉर्मेट में विषय शीर्षक, बुलेटेड और क्रमांकित सूचियाँ बताता है।",
+      "arm_a_wer": 0.4375,
+      "arm_b_text": "Outline view प्रत्येक slide के outline format में विषय शीर्षक, bulleted और क्रमांकित सूचियाँ बताता है।",
+      "arm_b_wer": 0.0625,
+      "arm_c_text": "Outline view प्रत्येक slide के outline format में विषय शीर्षक, bulleted और क्रमांकित सूचियाँ बताता है।",
+      "arm_c_wer": 0.0625,
+      "total_gain": 0.375,
+      "kt_gain": 0.0
+    },
+    {
+      "id": "mucs_103085_w5Jyq3XMbb3WwiKQ_0013",
+      "ref": "slide sorter view slides की थम्बनेल बताता है",
+      "audio_file": "/demo/audio/mucs_103085_w5Jyq3XMbb3WwiKQ_0013.mp3",
+      "spectrogram_file": "mucs_103085_w5Jyq3XMbb3WwiKQ_0013.png",
+      "arm_a_text": "आप चुनाव कर सकते हैं। स्लाइड शॉर्टर व्यू, स्लाइड्स की थंबनेल बताता है।",
+      "arm_a_wer": 1.375,
+      "arm_b_text": "आप चुनाव कर सकते हैं। slide shorter view slides की thumbnail बताता है।",
+      "arm_b_wer": 1.0,
+      "arm_c_text": "आप चुनाव कर सकते हैं। slide shorter view slides की thumbnail बताता है।",
+      "arm_c_wer": 1.0,
+      "total_gain": 0.375,
+      "kt_gain": 0.0
+    }
+  ]
+}
