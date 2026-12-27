@@ -1,43 +1,53 @@
 # VaaniEval — Voice QA & Auto-Fix Copilot for Indian Voice AI
 
 > **Stop listening to 200 voice calls to find the 10 that broke.**  
-> VaaniEval diagnoses *whether* an Indian voice AI transcript failed and *why* (**Harmless Indic Drift / Acoustic Failure / Linguistic Code-Switch / `?` vs `.` Prosody Flip / System Drop**), auto-extracts `saaras:v4` `keyterms` fixes, validates every claim with honest statistics, and ships a **`VaaniGuard`** runtime SDK that runs on CPU in parallel with STT.
+> VaaniEval diagnoses *whether* an Indian voice AI transcript failed and *why* (**Harmless Indic Drift / Acoustic Failure / Linguistic Code-Switch / `?` vs `.` Prosody Flip / System Drop**), auto-extracts `saaras:v4` `keyterms` fixes, validates every claim with honest statistics, and ships a **`VaaniGuard`** runtime SDK that runs on CPU in parallel with STT (**`26.0 ms` p50 vs `266.7 ms` `saaras:v4` STT → `~0 ms` added latency**).
 
 Built for the **Sarvam Year-End Hackathon (`Open Initiative` track)** — 100% standalone, MIT-licensed, **zero synthetic noise injection**.
 
 ---
 
-## Why VaaniEval Exists
+## Live-Verified Results *(Real `saaras:v4`, `mayura:v1`, `sarvam-105b` Runs — Zero Fabricated Numbers)*
 
-Plain Word Error Rate (WER) fails Indian voice apps in two opposite directions:
-1. **False Negatives:** *"cancel **mat** karo"* → *"cancel karo"*, `"refund approved?"` → `"refund approved."`, or a flipped dosage/amount scores **83–95% word accuracy** while breaking the action.
-2. **False Positives:** *"मुझे पाँच सौ रुपये"* vs *"मुझे 500 रुपये"*, Devanagari digits (`४०२`), nukta variants (`बाज़ार`/`बाजार`), and inline glossing (`बॅलन्स(balance)`) get unfairly penalized.
+All datasets are **ungated `CC-BY-4.0` real Indian speech corpora** pulled live via `vaanieval fetch`:
+- **`sarvamai/indic-diarbench`** (90 Hindi & Marathi multi-speaker turns with exact timestamps, `speaker_id`, `prev_turn`, real `?` punctuation, and inline English loanwords)
+- **`dianavdavidson/MUCS-Hinglish`** (28 real 16 kHz Hindi-English code-switched segments with `speaker_id`, code-mix ratio, and exact `english_words` keyterms)
 
-VaaniEval fixes the full loop:
-**Ingest (labeled OR raw unlabeled calls)** → **Triage (listen to Top-N first)** → **Auto-Fix (≤50 ranked `saaras:v4` `keyterms` + Before/After lift)** → **Export 5-line `VaaniGuard` SDK (`PROCEED` / `CONFIRM` / `RETRY` / `ESCALATE`)**.
+### 1. Baseline Live `saaras:v4` Sweep (`118` real clips, `n_eff = 53.4`, `13` groups, `~8.9` credits total)
 
----
-
-## Real Measured Results *(Zero Fabricated Numbers)*
-
-All datasets below are **ungated `CC-BY-4.0` real Indian speech corpora** pulled live via `vaanieval fetch`:
-- **`sarvamai/indic-diarbench`** (Hindi & Marathi multi-speaker turns with exact timestamps, `speaker_id`, `prev_turn` context, real `?` punctuation, and inline English loanwords)
-- **`dianavdavidson/MUCS-Hinglish`** (real 16 kHz Hindi-English code-switched audio with `speaker_id`, code-mix ratio, and exact `english_words` keyterms)
-
-| Check | Measured Value | Notes |
+| Metric | Measured Value | Notes |
 | :--- | :--- | :--- |
-| **Offline Unit Tests (`pytest`)** | **8 / 8 passed** | Zero network, zero API key required |
-| **Real Corpus Analyzed** | **71 clips (`n_eff = 40.9`, 12 groups)** | 20 Hindi `.`, 20 Marathi `.`, 15 Marathi `?`, 16 Hinglish code-mix |
-| **Real Acoustic Distribution** | Median SNR **`26.5 dB`**, `>3.4 kHz` **`0.49%`**, 50 Hz hum z **`1.08`** | Shows why naive `>4%` HF thresholds falsely flag human speech |
-| **Meta-Calibration (`42` labeled traps)** | **VaaniEval AUC `0.994`** vs Vanilla WER **`0.612`** (`Δ = +0.382`) | Cohen's **κ = `0.854`** (honest residual misses retained) |
-| **Dataset-ID Cheat Audit** | **`AUC = 0.493` [0.261–0.762]** | Confirms acoustic model does *not* cheat by recognizing dataset source |
-| **Acoustic Risk Challenger (RF, `GroupKFold`)** | **`AUC = 0.974` [0.953–1.000]** | vs LR `0.655` & SNR-only `0.637` *(zero-key proxy — retrain on live ASR w/ key!)* |
-| **Real `?` vs `.` Prosody Pitch Check** | **`?` ends `+1.24 st` higher** (`-2.04` vs `-3.28 st`) | Slope `-2.70` vs `-4.06 st/s` across 55 real `indic-diarbench` turns |
-| **Leak-Free `?` vs `.` Audit Finding** | `language_shortcut_audit = 0.667` | **Caught real confounding:** first 2 Hindi recordings had `0` `?` turns (all `15` `?` came from Marathi!) — fixed default `--recordings 6` |
-| **Auto-Fix Keyterms Extracted** | **50 ranked terms** | Saved in `runs/keyterms.json` & `web/public/demo/keyterms.json` |
-| **`VaaniGuard` CPU Latency (40 runs)** | **`p50 = 65.1 ms`, `p95 = 74.7 ms`** | Pure CPU, zero LLM/network; runs in parallel with `saaras:v4` (~0 ms net added!) |
+| **5-Bucket Failure Triage** | `PASS`: **51** · `ACOUSTIC_FAIL`: **35** · `LINGUISTIC_DOMAIN_FAIL`: **29** · `PROSODY_FLIP`: **3** | Real `saaras:v4` output punctuation graded directly |
+| **Overall Failure Rate** | **56.8%** `[95% Wilson CI: 47.8–65.4%]` | Driven heavily by `MUCS-Hinglish` script mismatch (`100%` raw fail in `transcribe` mode!) |
+| **Cohort Empirical Bayes Fail Rate** | Hindi `.` **39.7%** (n=32) · Marathi `.` **56.4%** (n=32) · Marathi `?` **43.2%** (n=24) · Hinglish **88.6%** (n=28) | Hindi `?` (n=2) auto-flagged `UNDERPOWERED` & shrunk to 55.6% |
+| **`saaras:v4` Latency** | **`p50 = 266.7 ms` · `p90 = 379.5 ms` · `p95 = 416.9 ms`** | `p99` suppressed per policy (`n < 300`) |
+| **`VaaniGuard` CPU Latency (40 runs)** | **`p50 = 26.0 ms` · `p95 = 28.1 ms` · `max = 32.8 ms`** | **10× faster than STT → `~0 ms` net added call latency** |
 
-> **Honest Status on Live `saaras:v4` API Runs:** No `SARVAM_API_KEY` was present during initial v1 build, so **zero live ASR transcripts were fabricated**. Drop your Indus key into `.env` and run `vaanieval run --target sarvam --out runs/sarvam_base.json` followed by `vaanieval train-predictor --run runs/sarvam_base.json --out models/` to retrain `failure_predictor.joblib` on real `saaras:v4` outcomes.
+### 2. Live Auto-Fix A/B Lift (`MUCS-Hinglish`: `transcribe` → `codemix` + Top 25 Auto-Extracted `keyterms`)
+
+| Metric | Baseline (`transcribe`) | Auto-Fix (`codemix` + 25 keyterms) | Delta |
+| :--- | :---: | :---: | :---: |
+| **Vanilla WER** | `68.4%` | **`52.0%`** | **`-16.4 pp`** |
+| **Fair Indic WER (`nWER`)** | `67.4%` | **`50.9%`** | **`-16.5 pp`** |
+| **Pass Rate (`Fixed / Regressed`)** | `0.0%` | **`10.7%` (`+3 / -0`)** | `+10.7 pp` *(Exact McNemar `p = 0.250`, `n=28`, `n_eff=5.5`)* |
+| **Median Latency** | `266.7 ms` | **`262.4 ms`** | `-4.3 ms` |
+
+*Top auto-extracted keyterms:* `slide`, `view`, `slides`, `click`, `non-veg`, `tutorial`, `fry`, `impress`, `protein`, `pane` (full 50 saved in `runs/keyterms.json`).
+
+### 3. Evaluator Meta-Calibration & `sarvam-105b` Judge Blind-Spot Audit
+
+* **Meta-Calibration (`42` tricky traps):** **VaaniEval `AUC = 0.994`** vs **Vanilla WER `0.612`** (`Δ = +0.382`, Cohen's **`κ = 0.854`**).
+* **`sarvam-105b` Judge Determinism (`temp=0`, 2× per pair):** **`0%` flip rate** (100% deterministic):
+  * `"मुझे पाँच सौ रुपये चाहिए"` vs `"मुझे 500 रुपये चाहिए"` → **`True`** ✅
+  * `"please mera order cancel mat karo"` vs `"please mera order cancel karo"` → **`False`** ✅
+  * `"refund approved?"` vs `"refund approved."` → **`True`** *(LLM missed the `?` vs `.` flip!)*
+  * `"doctor ne raat ko Dolo lene ko kaha"` vs `"Dolon"` → **`True`** *(LLM missed the medicine-brand swap!)*
+
+### 4. Leak-Free ML & Honest Limitations (`models/model_card.json`)
+
+* **Acoustic Risk Predictor (`StratifiedGroupKFold` on real `saaras:v4` labels):** `LogisticRegression AUC = 0.660` `[0.404–0.837]` vs `SNR-only = 0.653` vs `RF = 0.518` vs `dataset_id_cheat_audit = 0.625` (`BSS = -0.024`). **Honest takeaway:** on near-field corpora (`median SNR 26.6 dB`), `saaras:v4` is robust to acoustics — failures are dominated by **code-switch script choice & domain vocabulary**, not 50 Hz hum! Adding genuinely noisy far-field calls is the next data lever.
+* **`?` vs `.` Prosody Ablation (55 real `indic-diarbench` turns):** Raw medians confirm `?` turns end **`+1.24 st` higher** (`-2.04` vs `-3.28 st`) and fall less steeply (`-2.70` vs `-4.06 st/s`), while our `language_shortcut_audit = 0.649` honestly flagged that `hindi_question` had only `n=2` vs Marathi `n=24`.
+* **Real bugs caught during development:** (1) Python `\b` failing on Devanagari matras in `score.py`, (2) 50 Hz hum Welch bin spacing in `spectral.py`, (3) literal `?` target leak in `prosody.py`, (4) `runner.py` grading heuristic `pred_q` instead of `saaras:v4`'s actual `?` punctuation.
 
 ---
 
@@ -59,53 +69,24 @@ Also supports parallel execution with STT via `await guard.check_parallel_with_s
 
 ---
 
-## Quickstart (Local + Web Explorer)
+## Quickstart
 
 ```bash
-# 1. Install (Python 3.10+)
 pip install -e ".[dev]"
-
-# 2. Run offline tests + calibration (zero API keys needed)
-pytest
-vaanieval calibrate --out runs/calibration.json
-
-# 3. Pull real ungated CC-BY-4.0 audio (indic-diarbench + MUCS-Hinglish)
-vaanieval fetch --recordings 6 --mucs 20 --out data/manifest.jsonl
-
-# 4. Dry-run credit estimate, then run Sarvam saaras:v4 (add SARVAM_API_KEY to .env first)
-cp .env.example .env
-vaanieval run --target sarvam --dry-run
-vaanieval run --target sarvam --out runs/baseline.json
-vaanieval autofix --run runs/baseline.json --out runs/keyterms.json
-vaanieval run --target sarvam --keyterms-file runs/keyterms.json --out runs/autofix.json
-vaanieval compare runs/baseline.json runs/autofix.json
-
-# 5. Train leak-free ML + 3-way prosody ablation & export report
-vaanieval train-predictor --run runs/baseline.json --out models
-vaanieval report runs/baseline.json --html out/report.html
-
-# 6. Launch the interactive web interface (FastAPI + React Static/Live mode)
+pytest                                                     # 8/8 offline tests
+vaanieval calibrate --out runs/calibration.json            # Meta-eval vs Vanilla WER
+vaanieval fetch --recordings 8 --questions 24 --statements 32 --mucs 28
+cp .env.example .env                                       # Add your SARVAM_API_KEY
+python scripts/run_live_benchmarks.py                      # Full cached live sweep + demo bundle
 cd web && npm install && npm run build && cd ..
-vaanieval serve --port 8080
+vaanieval serve --port 8080                                # Live local UI + /api/predict
 ```
 
 ### Deploy Key-Free Static Explorer to Vercel
-Import this repo on Vercel with **Root Directory = `web`** (`web/vercel.json` is pre-configured). Zero API keys required — serves the real `CC-BY-4.0` MP3 previews, STFT spectrogram + Welch PSD PNGs, calibration ROC, prosody ablation, and interactive Bayes cost-threshold slider directly from `web/public/demo/`.
-
----
-
-## Architecture & Statistical Rigor
-
-- **`vaanieval/spectral.py`** — Analysis-only Fourier diagnostics (Welch Hann PSD, vectorized `P15/P85` blind SNR, `MAD z-score` 50/100/150 Hz Indian mains hum detector, band-energy ratios, STFT+PSD dark-slate plots). **Zero synthetic noise injection.**
-- **`vaanieval/prosody.py`** — Speaker-normalized FFT-autocorrelation `F0` pitch contour (semitones vs speaker median, final ~1s) + punctuation-leak-free `prev_turn` echo & bilingual WH/polar cues.
-- **`vaanieval/stats_utils.py`** — Wilson 95% CI + Rule of Three (`k=0`), speaker-clustered `n_eff` (ICC), cluster bootstrap, Exact McNemar's test, Wilcoxon signed-rank, Benjamini-Hochberg FDR, Empirical Bayes Beta-Binomial shrinkage, 3-state CI gate (`REGRESSION` / `INCONCLUSIVE` / `PASS`), Brier Skill Score, ECE, Bayes cost threshold `τ* = C_FP/(C_FP + C_FN)`, Cohen's κ, paired-bootstrap `ΔAUC`.
-- **`vaanieval/predict.py`** — `StratifiedGroupKFold` ML failure predictor + Dataset-ID & Language-ID shortcut audits + `LedoitWolf` regularized Mahalanobis OOD abstention.
-- **`vaanieval/score.py`** — Unicode-safe Indic text normalizer (fixes Python `\b` breaking on Devanagari matras!), `vanilla_wer` vs `fair_wer`, negation/unit/prosody mismatch detection, 5-bucket triage.
-- **`vaanieval/adapters/sarvam.py` + `cache.py`** — Pure `httpx` client covering `saaras:v4`, `bulbul:v4-flash`, `mayura:v1`, and `sarvam-105b` with SHA-256 SQLite caching, `--dry-run`, retry/jitter on `429`/`5xx`, and hard stop on `402`.
+Import this repo on Vercel with **Root Directory = `web`** (`web/vercel.json` is pre-configured). Zero API keys required — serves real `CC-BY-4.0` MP3 previews, STFT+PSD spectrograms, live `saaras:v4` transcripts, Auto-Fix A/B lift, calibration ROC, and interactive Bayes cost-threshold slider straight from `web/public/demo/`.
 
 ---
 
 ## License & Attribution
-
 - Code: **MIT License** (`LICENSE`).
-- Bundled demo audio samples & transcripts (`web/public/demo/`): attributed under **`CC-BY-4.0`** to `sarvamai/indic-diarbench` and `dianavdavidson/MUCS-Hinglish`.
+- Bundled demo audio & transcripts (`web/public/demo/`): **`CC-BY-4.0`** — `sarvamai/indic-diarbench` & `dianavdavidson/MUCS-Hinglish`.

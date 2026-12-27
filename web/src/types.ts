@@ -54,10 +54,27 @@ export interface ClipRecord {
   dataset_type: string;
 }
 
+export interface TranscriptionResult {
+  provider: string;
+  model: string;
+  text: string;
+  latency_ms: number;
+  http_status?: number | null;
+  cached?: boolean;
+  error_type?: string | null;
+  error_message?: string | null;
+}
+
 export interface EvalResult {
   clip: ClipRecord;
   spectral: SpectralFeatures | null;
   prosody: ProsodyFeatures | null;
+  transcription?: TranscriptionResult | null;
+  vanilla_wer?: number | null;
+  fair_wer?: number | null;
+  negation_mismatch?: boolean;
+  entity_mismatch?: boolean;
+  prosody_flip?: boolean;
   predicted_question: boolean | null;
   question_prob: number | null;
   failure_bucket: FailureBucket;
@@ -85,9 +102,39 @@ export interface RunPayload {
       median_hf_ratio: number | null;
       hum_detected_count: number;
     };
+    latency_ms?: { n: number; p50: number | null; p90: number | null; p95: number | null };
   };
   top_triage_ids: string[];
   results: EvalResult[];
+}
+
+export interface ABCompareReport {
+  status: string;
+  exit_code: number;
+  cohort?: string;
+  delta: number;
+  ci_low: number;
+  ci_high: number;
+  n_pairs: number;
+  n_eff: number;
+  reason: string;
+  fixed: string[];
+  regressed: string[];
+  base_pass_rate: number;
+  cand_pass_rate: number;
+  base_vanilla_wer?: number;
+  cand_vanilla_wer?: number;
+  base_fair_wer?: number;
+  cand_fair_wer?: number;
+  base_lat_p50?: number | null;
+  cand_lat_p50?: number | null;
+  mcnemar?: { p_value: number; b_a_only: number; c_b_only: number; discordant: number };
+}
+
+export interface JudgeStabilityReport {
+  n_pairs: number;
+  flips: number;
+  flip_rate: number;
 }
 
 export interface CalibrationCase {

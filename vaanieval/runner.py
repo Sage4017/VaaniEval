@@ -98,7 +98,9 @@ def run_evaluation(
         if adapter is not None and clip.audio_path and Path(clip.audio_path).exists():
             kts = keyterms_override if keyterms_override is not None else (clip.keyterms if use_clip_keyterms else None)
             tx = adapter.transcribe(clip.audio_path, language_code=clip.language, keyterms=kts, mode=mode)
-            er = evaluate_result(clip, tx, spectral=spec, prosody=pros, predicted_question=pred_q)
+            # Grade saaras:v4's actual output punctuation (not our heuristic pred_q!)
+            er = evaluate_result(clip, tx, spectral=spec, prosody=pros, predicted_question=None)
+            er.predicted_question = pred_q
             er.question_prob = round(q_prob, 4) if q_prob is not None else None
         else:
             # Analysis-only mode (zero API credits burned!)

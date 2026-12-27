@@ -1,0 +1,31 @@
+{
+  "n_pairs": 4,
+  "flips": 0,
+  "flip_rate": 0.0,
+  "samples": [
+    {
+      "ref": "मुझे पाँच सौ रुपये चाहिए",
+      "hyp": "मुझे 500 रुपये चाहिए",
+      "verdict_same": true,
+      "stable": true
+    },
+    {
+      "ref": "please mera order cancel mat karo",
+      "hyp": "please mera order cancel karo",
+      "verdict_same": false,
+      "stable": true
+    },
+    {
+      "ref": "refund approved?",
+      "hyp": "refund approved.",
+      "verdict_same": true,
+      "stable": true
+    },
+    {
+      "ref": "doctor ne raat ko Dolo lene ko kaha",
+      "hyp": "doctor ne raat ko Dolon lene ko kaha",
+      "verdict_same": true,
+      "stable": true
+    }
+  ]
+}

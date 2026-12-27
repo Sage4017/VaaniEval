@@ -12,9 +12,11 @@ import {
 } from "lucide-react";
 import { F0ContourChart, PsdMiniChart, RocChart } from "./components/Charts";
 import type {
+  ABCompareReport,
   CalibrationReport,
   EvalResult,
   GuardBench,
+  JudgeStabilityReport,
   KeytermFix,
   ModelCard,
   RunPayload,
@@ -53,6 +55,8 @@ export default function App() {
   const [card, setCard] = useState<ModelCard | null>(null);
   const [keyterms, setKeyterms] = useState<KeytermFix[]>([]);
   const [bench, setBench] = useState<GuardBench | null>(null);
+  const [abCompare, setAbCompare] = useState<ABCompareReport | null>(null);
+  const [judgeStab, setJudgeStab] = useState<JudgeStabilityReport | null>(null);
   const [liveMode, setLiveMode] = useState(false);
 
   const [filter, setFilter] = useState("ALL");
@@ -75,13 +79,17 @@ export default function App() {
       fetch("/demo/model_card.json").then((r) => (r.ok ? r.json() : null)),
       fetch("/demo/keyterms.json").then((r) => (r.ok ? r.json() : [])),
       fetch("/demo/guard_bench.json").then((r) => (r.ok ? r.json() : null)),
+      fetch("/demo/ab_compare.json").then((r) => (r.ok ? r.json() : null)),
+      fetch("/demo/judge_stability.json").then((r) => (r.ok ? r.json() : null)),
       fetch("/api/health").then((r) => (r.ok ? r.json() : null)).catch(() => null),
-    ]).then(([rData, cData, mData, kData, bData, health]) => {
+    ]).then(([rData, cData, mData, kData, bData, abData, jsData, health]) => {
       setRun(rData);
       setCal(cData);
       setCard(mData);
       setKeyterms(Array.isArray(kData) ? kData : []);
       setBench(bData);
+      setAbCompare(abData);
+      setJudgeStab(jsData);
       setLiveMode(Boolean(health && health.mode === "live"));
       if (rData?.top_triage_ids?.[0]) {
         setSelectedId(rData.top_triage_ids[0]);
@@ -233,16 +241,34 @@ export default function App() {
         </section>
 
         {/* Honest disclosure banner */}
-        {card && card.label_source.includes("pending_sarvam_key") && (
-          <div className="notice">
-            <strong>Transparent Status:</strong> All audio, STFT spectrograms, Welch PSDs, speaker-normalized{" "}
-            <span className="mono">F0</span> prosody labels, calibration traps, and latency benchmarks are{" "}
-            <strong>100% real measured data</strong> from ungated <span className="mono">CC-BY-4.0</span> Indic corpora (
-            <span className="mono">sarvamai/indic-diarbench</span> &amp; <span className="mono">dianavdavidson/MUCS-Hinglish</span>).
-            Live <span className="mono">saaras:v4</span> transcripts are not fabricated — add{" "}
-            <span className="mono">SARVAM_API_KEY</span> to <span className="mono">.env</span> and run{" "}
-            <span className="mono">vaanieval run --target sarvam</span> to retrain the risk model on live ASR failures.
+        {card && card.label_source === "real_asr_failure" ? (
+          <div
+            className="notice"
+            style={{
+              background: "rgba(16, 185, 129, 0.08)",
+              borderColor: "rgba(16, 185, 129, 0.28)",
+              color: "#a7f3d0",
+            }}
+          >
+            <strong>Live Sarvam Verified:</strong> All <span className="mono">{run?.summary.n}</span> transcripts, WERs,
+            Auto-Fix A/B lift, and <span className="mono">failure_predictor.joblib</span> were measured live on{" "}
+            <span className="mono">saaras:v4</span> &amp; <span className="mono">sarvam-105b</span> (p50 STT{" "}
+            <span className="mono">{run?.summary.latency_ms?.p50?.toFixed(0) ?? "—"} ms</span> · p95{" "}
+            <span className="mono">{run?.summary.latency_ms?.p95?.toFixed(0) ?? "—"} ms</span>
+            {judgeStab ? ` · 105B judge flip rate ${(judgeStab.flip_rate * 100).toFixed(0)}%` : ""}) using real{" "}
+            <span className="mono">CC-BY-4.0</span> audio.
           </div>
+        ) : (
+          card &&
+          card.label_source.includes("pending_sarvam_key") && (
+            <div className="notice">
+              <strong>Transparent Status:</strong> All audio, STFT spectrograms, Welch PSDs, speaker-normalized{" "}
+              <span className="mono">F0</span> prosody labels, calibration traps, and latency benchmarks are{" "}
+              <strong>100% real measured data</strong>. Add <span className="mono">SARVAM_API_KEY</span> to{" "}
+              <span className="mono">.env</span> and run <span className="mono">vaanieval run --target sarvam</span> for
+              live <span className="mono">saaras:v4</span> transcripts.
+            </div>
+          )
         )}
 
         {/* Navigation Tabs */}
@@ -282,6 +308,17 @@ export default function App() {
                       <div className="prev">Prev turn: &ldquo;{heroClip.clip.prev_turn_text}&rdquo;</div>
                     )}
                     <div className="cur">&ldquo;{heroClip.clip.reference_text}&rdquo;</div>
+                    {heroClip.transcription && heroClip.transcription.text && (
+                      <div className="prev" style={{ marginTop: 6, color: "#93c5fd" }}>
+                        saaras:v4: &ldquo;{heroClip.transcription.text}&rdquo;
+                        {heroClip.vanilla_wer !== null && heroClip.vanilla_wer !== undefined && (
+                          <span className="mono" style={{ marginLeft: 8, color: "#cbd5e1" }}>
+                            (Vanilla {(heroClip.vanilla_wer * 100).toFixed(0)}% · Fair{" "}
+                            {((heroClip.fair_wer ?? 0) * 100).toFixed(0)}%)
+                          </span>
+                        )}
+                      </div>
+                    )}
                     {heroClip.audio_public_url && <audio controls src={heroClip.audio_public_url} preload="metadata" />}
                   </div>
                   <div style={{ display: "flex", gap: 10, marginTop: 14, flexWrap: "wrap" }}>
@@ -521,6 +558,16 @@ export default function App() {
                       <div className="prev">Prev turn: &ldquo;{selected.clip.prev_turn_text}&rdquo;</div>
                     )}
                     <div className="cur">&ldquo;{selected.clip.reference_text}&rdquo;</div>
+                    {selected.transcription && !selected.transcription.error_type && (
+                      <div className="prev" style={{ marginTop: 8, color: "#93c5fd" }}>
+                        <strong>saaras:v4 ({selected.transcription.latency_ms.toFixed(0)} ms):</strong>{" "}
+                        &ldquo;{selected.transcription.text}&rdquo;
+                        <div className="mono" style={{ marginTop: 4, fontSize: 10.5, color: "#cbd5e1" }}>
+                          Vanilla WER: {((selected.vanilla_wer ?? 0) * 100).toFixed(1)}% · Fair WER:{" "}
+                          {((selected.fair_wer ?? 0) * 100).toFixed(1)}%
+                        </div>
+                      </div>
+                    )}
                   </div>
 
                   {selected.audio_public_url && (
@@ -576,6 +623,51 @@ export default function App() {
         {/* TAB 3: AUTO-FIX & STATS */}
         {tab === "autofix" && (
           <div style={{ display: "grid", gap: 16 }}>
+            {abCompare && (
+              <div className="card">
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+                  <div>
+                    <h3 className="card-title" style={{ margin: 0 }}>
+                      Live A/B Gate: {abCompare.cohort ?? "Baseline vs Auto-Fix"}
+                    </h3>
+                    <p className="card-desc" style={{ marginBottom: 0, marginTop: 4 }}>
+                      {abCompare.reason}
+                    </p>
+                  </div>
+                  <span className={`pill ${abCompare.exit_code === 1 ? "red" : abCompare.status === "PASS" ? "green" : "amber"}`}>
+                    {abCompare.status} · EXIT {abCompare.exit_code}
+                  </span>
+                </div>
+                <div className="stat-grid" style={{ gridTemplateColumns: "repeat(4, minmax(0, 1fr))", marginTop: 14 }}>
+                  <div className="stat-box">
+                    <div className="k">Pass Rate (Base &rarr; Fix)</div>
+                    <div className="v">
+                      {(abCompare.base_pass_rate * 100).toFixed(1)}% &rarr; {(abCompare.cand_pass_rate * 100).toFixed(1)}%
+                    </div>
+                  </div>
+                  <div className="stat-box">
+                    <div className="k">Vanilla WER (Base &rarr; Fix)</div>
+                    <div className="v">
+                      {((abCompare.base_vanilla_wer ?? 0) * 100).toFixed(1)}% &rarr;{" "}
+                      {((abCompare.cand_vanilla_wer ?? 0) * 100).toFixed(1)}%
+                    </div>
+                  </div>
+                  <div className="stat-box">
+                    <div className="k">Fair WER (Base &rarr; Fix)</div>
+                    <div className="v">
+                      {((abCompare.base_fair_wer ?? 0) * 100).toFixed(1)}% &rarr;{" "}
+                      {((abCompare.cand_fair_wer ?? 0) * 100).toFixed(1)}%
+                    </div>
+                  </div>
+                  <div className="stat-box">
+                    <div className="k">Fixed / Regressed (McNemar)</div>
+                    <div className="v">
+                      +{abCompare.fixed.length} / -{abCompare.regressed.length} (p={abCompare.mcnemar?.p_value.toFixed(3) ?? "—"})
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
             <div className="grid-2">
               <div className="card">
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>

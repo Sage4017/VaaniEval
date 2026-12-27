@@ -1,0 +1,33 @@
+{
+  "status": "PASS",
+  "exit_code": 0,
+  "delta": 0.10714285714285714,
+  "ci_low": 0.10714285714285714,
+  "ci_high": 0.10714285714285714,
+  "mcnemar": {
+    "n": 28,
+    "b_a_only": 0,
+    "c_b_only": 3,
+    "discordant": 3,
+    "p_value": 0.25,
+    "delta": 0.10714285714285714
+  },
+  "n_pairs": 28,
+  "n_eff": 5.544554455445545,
+  "reason": "Non-inferior (delta +10.7 pp, 95% CI [10.7, 10.7]).",
+  "fixed": [
+    "mucs_103085_w5Jyq3XMbb3WwiKQ_0000",
+    "mucs_103085_w5Jyq3XMbb3WwiKQ_0009",
+    "mucs_103085_w5Jyq3XMbb3WwiKQ_0022"
+  ],
+  "regressed": [],
+  "base_pass_rate": 0.0,
+  "cand_pass_rate": 0.1071,
+  "cohort": "MUCS-Hinglish (transcribe vs codemix + Auto-Fix keyterms)",
+  "base_vanilla_wer": 0.6838,
+  "cand_vanilla_wer": 0.5196,
+  "base_fair_wer": 0.674,
+  "cand_fair_wer": 0.5088,
+  "base_lat_p50": 266.70000000000005,
+  "cand_lat_p50": 262.4
+}
