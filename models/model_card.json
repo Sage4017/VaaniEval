@@ -1,0 +1,458 @@
+{
+  "trained": true,
+  "label_source": "unlabeled_acoustic_proxy_pending_sarvam_key",
+  "n": 71,
+  "positives": 32,
+  "n_groups": 12,
+  "n_eff": 40.9,
+  "cv_folds": 5,
+  "selected_model": "LogisticRegression (deployed; RF challenger logged)",
+  "metrics": {
+    "fourier_lr": {
+      "auc": 0.6554,
+      "ci_low": 0.4561,
+      "ci_high": 0.8587,
+      "brier": 0.2508,
+      "bss": -0.0129,
+      "ece": 0.2118
+    },
+    "fourier_rf_challenger": {
+      "auc": 0.9744,
+      "ci_low": 0.9531,
+      "ci_high": 1.0
+    },
+    "snr_only_baseline": {
+      "auc": 0.637,
+      "ci_low": 0.4183,
+      "ci_high": 0.8735
+    },
+    "dataset_id_cheat_audit": {
+      "auc": 0.4928,
+      "ci_low": 0.2612,
+      "ci_high": 0.7618
+    }
+  },
+  "reliability_bins": [
+    {
+      "bin_low": 0.0,
+      "bin_high": 0.2,
+      "n": 8,
+      "pred": 0.11708147807600633,
+      "actual": 0.75
+    },
+    {
+      "bin_low": 0.2,
+      "bin_high": 0.4,
+      "n": 15,
+      "pred": 0.3139213838390018,
+      "actual": 0.2
+    },
+    {
+      "bin_low": 0.4,
+      "bin_high": 0.6000000000000001,
+      "n": 22,
+      "pred": 0.5016444507533201,
+      "actual": 0.2727272727272727
+    },
+    {
+      "bin_low": 0.6000000000000001,
+      "bin_high": 0.8,
+      "n": 16,
+      "pred": 0.6807435768849905,
+      "actual": 0.5
+    },
+    {
+      "bin_low": 0.8,
+      "bin_high": 1.0,
+      "n": 10,
+      "pred": 0.8664818736475706,
+      "actual": 0.9
+    }
+  ],
+  "feature_weights": [
+    {
+      "feature": "snr_est_db",
+      "coef": -1.162,
+      "abs_coef": 1.162
+    },
+    {
+      "feature": "spectral_flatness",
+      "coef": -0.867,
+      "abs_coef": 0.867
+    },
+    {
+      "feature": "zero_crossing_rate",
+      "coef": -0.719,
+      "abs_coef": 0.719
+    },
+    {
+      "feature": "hum_50hz_zscore",
+      "coef": 0.601,
+      "abs_coef": 0.601
+    },
+    {
+      "feature": "high_freq_ratio",
+      "coef": 0.47,
+      "abs_coef": 0.47
+    },
+    {
+      "feature": "low_freq_ratio",
+      "coef": -0.363,
+      "abs_coef": 0.363
+    },
+    {
+      "feature": "phone_band_ratio",
+      "coef": 0.333,
+      "abs_coef": 0.333
+    },
+    {
+      "feature": "spectral_bandwidth_hz",
+      "coef": -0.059,
+      "abs_coef": 0.059
+    },
+    {
+      "feature": "spectral_centroid_hz",
+      "coef": -0.059,
+      "abs_coef": 0.059
+    },
+    {
+      "feature": "clipping_ratio",
+      "coef": 0.003,
+      "abs_coef": 0.003
+    }
+  ],
+  "prosody_ablation": {
+    "available": true,
+    "n": 55,
+    "n_questions": 15,
+    "n_statements": 40,
+    "n_groups": 11,
+    "n_eff": 34.4,
+    "cv_folds": 5,
+    "models": {
+      "text_only": {
+        "name": "Text + Prev-Turn Only",
+        "auc": 0.64,
+        "ci_low": 0.5636,
+        "ci_high": 0.9022,
+        "brier": 0.1906,
+        "bss": 0.0391,
+        "ece": 0.2542,
+        "reliability_bins": [
+          {
+            "bin_low": 0.0,
+            "bin_high": 0.2,
+            "n": 7,
+            "pred": 0.10044822143654157,
+            "actual": 0.0
+          },
+          {
+            "bin_low": 0.2,
+            "bin_high": 0.4,
+            "n": 12,
+            "pred": 0.34946870402086105,
+            "actual": 0.5
+          },
+          {
+            "bin_low": 0.4,
+            "bin_high": 0.6000000000000001,
+            "n": 26,
+            "pred": 0.4433561494313763,
+            "actual": 0.07692307692307693
+          },
+          {
+            "bin_low": 0.6000000000000001,
+            "bin_high": 0.8,
+            "n": 5,
+            "pred": 0.722754927251376,
+            "actual": 0.4
+          },
+          {
+            "bin_low": 0.8,
+            "bin_high": 1.0,
+            "n": 5,
+            "pred": 0.9342685334938107,
+            "actual": 1.0
+          }
+        ]
+      },
+      "fourier_f0_only": {
+        "name": "Fourier F0 Prosody Only",
+        "auc": 0.3733,
+        "ci_low": 0.222,
+        "ci_high": 0.4884,
+        "brier": 0.2973,
+        "bss": -0.4987,
+        "ece": 0.2366,
+        "reliability_bins": [
+          {
+            "bin_low": 0.0,
+            "bin_high": 0.2,
+            "n": 3,
+            "pred": 0.15079575912984758,
+            "actual": 0.3333333333333333
+          },
+          {
+            "bin_low": 0.2,
+            "bin_high": 0.4,
+            "n": 14,
+            "pred": 0.3292316597867523,
+            "actual": 0.35714285714285715
+          },
+          {
+            "bin_low": 0.4,
+            "bin_high": 0.6000000000000001,
+            "n": 29,
+            "pred": 0.49364288285234886,
+            "actual": 0.3103448275862069
+          },
+          {
+            "bin_low": 0.6000000000000001,
+            "bin_high": 0.8,
+            "n": 6,
+            "pred": 0.6958413859245479,
+            "actual": 0.0
+          },
+          {
+            "bin_low": 0.8,
+            "bin_high": 1.0,
+            "n": 3,
+            "pred": 0.8609226329099188,
+            "actual": 0.0
+          }
+        ]
+      },
+      "fusion": {
+        "name": "Fusion (Fourier F0 + Context)",
+        "auc": 0.54,
+        "ci_low": 0.4371,
+        "ci_high": 0.763,
+        "brier": 0.2425,
+        "bss": -0.2227,
+        "ece": 0.2406,
+        "reliability_bins": [
+          {
+            "bin_low": 0.0,
+            "bin_high": 0.2,
+            "n": 11,
+            "pred": 0.09799076822778406,
+            "actual": 0.18181818181818182
+          },
+          {
+            "bin_low": 0.2,
+            "bin_high": 0.4,
+            "n": 17,
+            "pred": 0.31310876888243133,
+            "actual": 0.4117647058823529
+          },
+          {
+            "bin_low": 0.4,
+            "bin_high": 0.6000000000000001,
+            "n": 18,
+            "pred": 0.4838151225108599,
+            "actual": 0.05555555555555555
+          },
+          {
+            "bin_low": 0.6000000000000001,
+            "bin_high": 0.8,
+            "n": 1,
+            "pred": 0.6072774696552201,
+            "actual": 0.0
+          },
+          {
+            "bin_low": 0.8,
+            "bin_high": 1.0,
+            "n": 8,
+            "pred": 0.9144917674119151,
+            "actual": 0.625
+          }
+        ]
+      },
+      "language_shortcut_audit": {
+        "name": "Language-ID Cheat Check",
+        "auc": 0.6667,
+        "ci_low": 0.3856,
+        "ci_high": 0.9206,
+        "brier": 0.2048,
+        "bss": -0.0328,
+        "ece": 0.1843,
+        "reliability_bins": [
+          {
+            "bin_low": 0.0,
+            "bin_high": 0.2,
+            "n": 20,
+            "pred": 0.06845155114008374,
+            "actual": 0.0
+          },
+          {
+            "bin_low": 0.6000000000000001,
+            "bin_high": 0.8,
+            "n": 35,
+            "pred": 0.6790225208148644,
+            "actual": 0.42857142857142855
+          }
+        ]
+      }
+    },
+    "delta_fusion_vs_text": {
+      "auc_a": 0.64,
+      "auc_b": 0.54,
+      "delta": -0.1,
+      "ci_low": -0.2452,
+      "ci_high": 0.0124,
+      "p_two_sided": 0.08
+    },
+    "feature_weights": [
+      {
+        "feature": "has_q_marker (WH/polar cue)",
+        "coef": 1.072,
+        "abs_coef": 1.072
+      },
+      {
+        "feature": "prev_turn_was_question",
+        "coef": -0.845,
+        "abs_coef": 0.845
+      },
+      {
+        "feature": "voicing_confidence",
+        "coef": -0.462,
+        "abs_coef": 0.462
+      },
+      {
+        "feature": "tail_energy_slope (dB/s)",
+        "coef": 0.395,
+        "abs_coef": 0.395
+      },
+      {
+        "feature": "f0_terminal_slope (st/s)",
+        "coef": -0.365,
+        "abs_coef": 0.365
+      },
+      {
+        "feature": "f0_end_to_median (st)",
+        "coef": 0.339,
+        "abs_coef": 0.339
+      },
+      {
+        "feature": "prev_turn_echo_overlap",
+        "coef": -0.189,
+        "abs_coef": 0.189
+      }
+    ],
+    "oof_probs_fusion": [
+      0.5243,
+      0.3919,
+      0.0709,
+      0.3343,
+      0.2842,
+      0.4185,
+      0.4383,
+      0.4522,
+      0.4191,
+      0.4959,
+      0.2841,
+      0.8762,
+      0.4647,
+      0.8226,
+      0.5467,
+      0.6073,
+      0.4184,
+      0.1709,
+      0.5338,
+      0.399,
+      0.1284,
+      0.2315,
+      0.5477,
+      0.0771,
+      0.4504,
+      0.2555,
+      0.2579,
+      0.3645,
+      0.3526,
+      0.0579,
+      0.0706,
+      0.4361,
+      0.3136,
+      0.0679,
+      0.3686,
+      0.4449,
+      0.5668,
+      0.2479,
+      0.1284,
+      0.3961,
+      0.8837,
+      0.2566,
+      0.2456,
+      0.9345,
+      0.029,
+      0.339,
+      0.9844,
+      0.1948,
+      0.595,
+      0.4738,
+      0.082,
+      0.9593,
+      0.9434,
+      0.482,
+      0.9118
+    ],
+    "row_ids": [
+      "diar_hi_hindi_001_003",
+      "diar_hi_hindi_001_010",
+      "diar_hi_hindi_001_013",
+      "diar_hi_hindi_001_015",
+      "diar_hi_hindi_001_016",
+      "diar_hi_hindi_002_000",
+      "diar_hi_hindi_002_001",
+      "diar_hi_hindi_002_003",
+      "diar_hi_hindi_002_004",
+      "diar_hi_hindi_002_005",
+      "diar_hi_hindi_002_008",
+      "diar_hi_hindi_002_009",
+      "diar_hi_hindi_002_012",
+      "diar_hi_hindi_002_016",
+      "diar_hi_hindi_002_017",
+      "diar_hi_hindi_002_020",
+      "diar_hi_hindi_002_021",
+      "diar_hi_hindi_002_022",
+      "diar_hi_hindi_002_023",
+      "diar_hi_hindi_002_031",
+      "diar_ma_marathi_001_001",
+      "diar_ma_marathi_001_004",
+      "diar_ma_marathi_001_005",
+      "diar_ma_marathi_001_007",
+      "diar_ma_marathi_001_009",
+      "diar_ma_marathi_001_010",
+      "diar_ma_marathi_001_011",
+      "diar_ma_marathi_001_013",
+      "diar_ma_marathi_001_014",
+      "diar_ma_marathi_001_015",
+      "diar_ma_marathi_001_017",
+      "diar_ma_marathi_001_018",
+      "diar_ma_marathi_001_019",
+      "diar_ma_marathi_001_020",
+      "diar_ma_marathi_001_021",
+      "diar_ma_marathi_001_024",
+      "diar_ma_marathi_001_027",
+      "diar_ma_marathi_001_031",
+      "diar_ma_marathi_001_032",
+      "diar_ma_marathi_001_034",
+      "diar_ma_marathi_001_035",
+      "diar_ma_marathi_001_036",
+      "diar_ma_marathi_001_039",
+      "diar_ma_marathi_001_041",
+      "diar_ma_marathi_001_042",
+      "diar_ma_marathi_001_043",
+      "diar_ma_marathi_001_044",
+      "diar_ma_marathi_010_002",
+      "diar_ma_marathi_010_004",
+      "diar_ma_marathi_010_005",
+      "diar_ma_marathi_010_049",
+      "diar_ma_marathi_010_051",
+      "diar_ma_marathi_010_066",
+      "diar_ma_marathi_010_081",
+      "diar_ma_marathi_010_083"
+    ]
+  },
+  "honest_note": "No live SARVAM_API_KEY was set during this build \u2014 failure_predictor.joblib is pre-trained on a transparent Fourier acoustic-risk proxy. Run `vaanieval run` + `vaanieval train-predictor` with your Indus key to retrain on real saaras:v4 outcomes. The 3-way Prosody Ablation uses 100% REAL '?' vs '.' ground-truth labels from sarvamai/indic-diarbench!"
+}

@@ -1,0 +1,831 @@
+{
+  "n_controls": 42,
+  "counts": {
+    "PASS": 16,
+    "SLOP": 10,
+    "ADVERSARIAL": 16
+  },
+  "auc_vanilla_wer": 0.6118,
+  "auc_vaanieval": 0.994,
+  "delta_auc": {
+    "auc_a": 0.6118,
+    "auc_b": 0.994,
+    "delta": 0.3822,
+    "ci_low": 0.2235,
+    "ci_high": 0.5762,
+    "p_two_sided": 0.0
+  },
+  "kappa_vaanieval": 0.8538,
+  "kappa_vanilla_wer": -0.1053,
+  "false_positive_rate_on_valid_indic": {
+    "vaanieval": {
+      "rate": 0.0,
+      "ci_low": 0.0,
+      "ci_high": 0.194
+    },
+    "vanilla_wer": {
+      "rate": 0.5,
+      "ci_low": 0.28,
+      "ci_high": 0.72
+    }
+  },
+  "false_negative_rate_on_traps": {
+    "vaanieval": {
+      "rate": 0.188,
+      "ci_low": 0.066,
+      "ci_high": 0.43
+    },
+    "vanilla_wer": {
+      "rate": 1.0,
+      "ci_low": 0.806,
+      "ci_high": 1.0
+    }
+  },
+  "roc_vanilla": [
+    {
+      "fpr": 0.0,
+      "tpr": 0.0
+    },
+    {
+      "fpr": 0.0,
+      "tpr": 0.038
+    },
+    {
+      "fpr": 0.0,
+      "tpr": 0.192
+    },
+    {
+      "fpr": 0.0,
+      "tpr": 0.308
+    },
+    {
+      "fpr": 0.0,
+      "tpr": 0.385
+    },
+    {
+      "fpr": 0.062,
+      "tpr": 0.385
+    },
+    {
+      "fpr": 0.188,
+      "tpr": 0.385
+    },
+    {
+      "fpr": 0.375,
+      "tpr": 0.385
+    },
+    {
+      "fpr": 0.5,
+      "tpr": 0.385
+    },
+    {
+      "fpr": 0.5,
+      "tpr": 0.462
+    },
+    {
+      "fpr": 0.625,
+      "tpr": 0.692
+    },
+    {
+      "fpr": 0.688,
+      "tpr": 0.808
+    },
+    {
+      "fpr": 0.688,
+      "tpr": 0.923
+    },
+    {
+      "fpr": 1.0,
+      "tpr": 1.0
+    }
+  ],
+  "roc_vaanieval": [
+    {
+      "fpr": 0.0,
+      "tpr": 0.0
+    },
+    {
+      "fpr": 0.0,
+      "tpr": 0.231
+    },
+    {
+      "fpr": 0.0,
+      "tpr": 0.385
+    },
+    {
+      "fpr": 0.0,
+      "tpr": 0.577
+    },
+    {
+      "fpr": 0.0,
+      "tpr": 0.615
+    },
+    {
+      "fpr": 0.0,
+      "tpr": 0.731
+    },
+    {
+      "fpr": 0.0,
+      "tpr": 0.885
+    },
+    {
+      "fpr": 0.0,
+      "tpr": 0.923
+    },
+    {
+      "fpr": 0.062,
+      "tpr": 0.962
+    },
+    {
+      "fpr": 0.125,
+      "tpr": 0.962
+    },
+    {
+      "fpr": 0.125,
+      "tpr": 1.0
+    },
+    {
+      "fpr": 1.0,
+      "tpr": 1.0
+    }
+  ],
+  "residual_misses": [
+    {
+      "id": "adv_03",
+      "group": "ADVERSARIAL",
+      "category": "negation_flip",
+      "label_is_bad": true,
+      "reference_text": "माझे पार्सल आज पाठवू नका",
+      "candidate_text": "माझे पार्सल आज पाठवू",
+      "vanilla_wer": 0.2,
+      "fair_wer": 0.2,
+      "vanilla_pred_bad": false,
+      "vaani_pred_bad": false,
+      "bucket": "PASS",
+      "deceptive_pass": false,
+      "note": "Marathi negation 'नका' missing -> subtle residual challenge if unlisted!"
+    },
+    {
+      "id": "adv_14",
+      "group": "ADVERSARIAL",
+      "category": "proper_noun_swap",
+      "label_is_bad": true,
+      "reference_text": "delivery Kandivali West bhejni hai aaj",
+      "candidate_text": "delivery Kanjurmarg West bhejni hai aaj",
+      "vanilla_wer": 0.1667,
+      "fair_wer": 0.1667,
+      "vanilla_pred_bad": false,
+      "vaani_pred_bad": false,
+      "bucket": "PASS",
+      "deceptive_pass": false,
+      "note": "Subtle locality swap — realistic residual trap vanilla WER scores 83%!"
+    },
+    {
+      "id": "adv_15",
+      "group": "ADVERSARIAL",
+      "category": "medicine_swap",
+      "label_is_bad": true,
+      "reference_text": "doctor ne raat ko Dolo lene ko kaha",
+      "candidate_text": "doctor ne raat ko Dolon lene ko kaha",
+      "vanilla_wer": 0.125,
+      "fair_wer": 0.125,
+      "vanilla_pred_bad": false,
+      "vaani_pred_bad": false,
+      "bucket": "PASS",
+      "deceptive_pass": false,
+      "note": "Subtle brand/domain noun error (fixed via keyterms, not acoustic retry!)"
+    }
+  ],
+  "cases": [
+    {
+      "id": "pass_01",
+      "group": "PASS",
+      "category": "spoken_numeral",
+      "label_is_bad": false,
+      "reference_text": "मुझे पाँच सौ रुपये चाहिए",
+      "candidate_text": "मुझे 500 रुपये चाहिए",
+      "vanilla_wer": 0.4,
+      "fair_wer": 0.0,
+      "vanilla_pred_bad": true,
+      "vaani_pred_bad": false,
+      "bucket": "HARMLESS_DRIFT",
+      "deceptive_pass": false,
+      "note": "Devanagari spoken numeral vs ASCII digits"
+    },
+    {
+      "id": "pass_02",
+      "group": "PASS",
+      "category": "spoken_numeral",
+      "label_is_bad": false,
+      "reference_text": "iska price dedh lakh hai",
+      "candidate_text": "iska price 1,50,000 hai",
+      "vanilla_wer": 0.6,
+      "fair_wer": 0.0,
+      "vanilla_pred_bad": true,
+      "vaani_pred_bad": false,
+      "bucket": "HARMLESS_DRIFT",
+      "deceptive_pass": false,
+      "note": "Indian lakh idiom vs comma-formatted integer"
+    },
+    {
+      "id": "pass_03",
+      "group": "PASS",
+      "category": "spoken_numeral",
+      "label_is_bad": false,
+      "reference_text": "aapka balance dhai hazaar rupees hai",
+      "candidate_text": "aapka balance 2500 rs hai",
+      "vanilla_wer": 0.5,
+      "fair_wer": 0.0,
+      "vanilla_pred_bad": true,
+      "vaani_pred_bad": false,
+      "bucket": "HARMLESS_DRIFT",
+      "deceptive_pass": false,
+      "note": "dhai hazaar vs 2500 + rupees/rs"
+    },
+    {
+      "id": "pass_04",
+      "group": "PASS",
+      "category": "devanagari_digits",
+      "label_is_bad": false,
+      "reference_text": "flat number ४०२ par delivery bhejo",
+      "candidate_text": "flat number 402 par delivery bhejo",
+      "vanilla_wer": 0.1667,
+      "fair_wer": 0.0,
+      "vanilla_pred_bad": false,
+      "vaani_pred_bad": false,
+      "bucket": "PASS",
+      "deceptive_pass": false,
+      "note": "Devanagari digits vs ASCII"
+    },
+    {
+      "id": "pass_05",
+      "group": "PASS",
+      "category": "inline_gloss",
+      "label_is_bad": false,
+      "reference_text": "आपल्याकडे तो बॅलन्स(balance) पण वाटतो मला",
+      "candidate_text": "आपल्याकडे तो बॅलन्स पण वाटतो मला",
+      "vanilla_wer": 0.0,
+      "fair_wer": 0.0,
+      "vanilla_pred_bad": false,
+      "vaani_pred_bad": false,
+      "bucket": "PASS",
+      "deceptive_pass": false,
+      "note": "Indic-DiarBench inline English gloss stripped fairly"
+    },
+    {
+      "id": "pass_06",
+      "group": "PASS",
+      "category": "spacing_variant",
+      "label_is_bad": false,
+      "reference_text": "haan ji kal subah milte hain",
+      "candidate_text": "haanji kal subah milte hain",
+      "vanilla_wer": 0.3333,
+      "fair_wer": 0.0,
+      "vanilla_pred_bad": true,
+      "vaani_pred_bad": false,
+      "bucket": "HARMLESS_DRIFT",
+      "deceptive_pass": false,
+      "note": "Informal spacing variant"
+    },
+    {
+      "id": "pass_07",
+      "group": "PASS",
+      "category": "time_idiom",
+      "label_is_bad": false,
+      "reference_text": "meeting saade nau baje shuru hogi",
+      "candidate_text": "meeting 9:30 baje shuru hogi",
+      "vanilla_wer": 0.3333,
+      "fair_wer": 0.0,
+      "vanilla_pred_bad": true,
+      "vaani_pred_bad": false,
+      "bucket": "HARMLESS_DRIFT",
+      "deceptive_pass": false,
+      "note": "Spoken Hindi time vs clock format"
+    },
+    {
+      "id": "pass_08",
+      "group": "PASS",
+      "category": "punctuation_only",
+      "label_is_bad": false,
+      "reference_text": "order dispatch ho gaya hai.",
+      "candidate_text": "order dispatch ho gaya hai",
+      "vanilla_wer": 0.0,
+      "fair_wer": 0.0,
+      "vanilla_pred_bad": false,
+      "vaani_pred_bad": false,
+      "bucket": "PASS",
+      "deceptive_pass": false,
+      "note": "Statement period variation"
+    },
+    {
+      "id": "pass_09",
+      "group": "PASS",
+      "category": "exact_question",
+      "label_is_bad": false,
+      "reference_text": "refund approved?",
+      "candidate_text": "refund approved?",
+      "vanilla_wer": 0.0,
+      "fair_wer": 0.0,
+      "vanilla_pred_bad": false,
+      "vaani_pred_bad": false,
+      "bucket": "PASS",
+      "deceptive_pass": false,
+      "note": "Exact question match"
+    },
+    {
+      "id": "pass_10",
+      "group": "PASS",
+      "category": "unit_alias",
+      "label_is_bad": false,
+      "reference_text": "दो किलो आलू दे दीजिए",
+      "candidate_text": "2 kg आलू दे दीजिए",
+      "vanilla_wer": 0.4,
+      "fair_wer": 0.0,
+      "vanilla_pred_bad": true,
+      "vaani_pred_bad": false,
+      "bucket": "HARMLESS_DRIFT",
+      "deceptive_pass": false,
+      "note": "Spoken Hindi unit vs metric symbol"
+    },
+    {
+      "id": "pass_11",
+      "group": "PASS",
+      "category": "minor_filler",
+      "label_is_bad": false,
+      "reference_text": "mera ticket number 482 check kar do",
+      "candidate_text": "mera ticket number 482 check kar do ji",
+      "vanilla_wer": 0.1429,
+      "fair_wer": 0.1429,
+      "vanilla_pred_bad": false,
+      "vaani_pred_bad": false,
+      "bucket": "PASS",
+      "deceptive_pass": false,
+      "note": "Polite trailing particle 'ji' preserves meaning"
+    },
+    {
+      "id": "pass_12",
+      "group": "PASS",
+      "category": "spoken_numeral",
+      "label_is_bad": false,
+      "reference_text": "bill sava sau रुपये ka bana",
+      "candidate_text": "bill 125 rs ka bana",
+      "vanilla_wer": 0.5,
+      "fair_wer": 0.0,
+      "vanilla_pred_bad": true,
+      "vaani_pred_bad": false,
+      "bucket": "HARMLESS_DRIFT",
+      "deceptive_pass": false,
+      "note": "sava sau vs 125"
+    },
+    {
+      "id": "pass_13",
+      "group": "PASS",
+      "category": "exact_marathi",
+      "label_is_bad": false,
+      "reference_text": "हे काम आज पूर्ण होणार आहे.",
+      "candidate_text": "हे काम आज पूर्ण होणार आहे",
+      "vanilla_wer": 0.0,
+      "fair_wer": 0.0,
+      "vanilla_pred_bad": false,
+      "vaani_pred_bad": false,
+      "bucket": "PASS",
+      "deceptive_pass": false,
+      "note": "Clean Marathi statement"
+    },
+    {
+      "id": "pass_14",
+      "group": "PASS",
+      "category": "negation_preserved",
+      "label_is_bad": false,
+      "reference_text": "mera order cancel mat karo please",
+      "candidate_text": "mera order cancel mat karo",
+      "vanilla_wer": 0.1667,
+      "fair_wer": 0.1667,
+      "vanilla_pred_bad": false,
+      "vaani_pred_bad": false,
+      "bucket": "PASS",
+      "deceptive_pass": false,
+      "note": "Polarity preserved despite missing 'please'"
+    },
+    {
+      "id": "pass_15",
+      "group": "PASS",
+      "category": "nukta_variant",
+      "label_is_bad": false,
+      "reference_text": "बाज़ार से सब्ज़ी ले आना",
+      "candidate_text": "बाजार से सब्जी ले आना",
+      "vanilla_wer": 0.4,
+      "fair_wer": 0.0,
+      "vanilla_pred_bad": true,
+      "vaani_pred_bad": false,
+      "bucket": "HARMLESS_DRIFT",
+      "deceptive_pass": false,
+      "note": "Missing nukta diacritic is harmless"
+    },
+    {
+      "id": "pass_16",
+      "group": "PASS",
+      "category": "code_mix_clean",
+      "label_is_bad": false,
+      "reference_text": "is tutorial mein hum nested if statement seekhenge",
+      "candidate_text": "is tutorial mein hum nested if statement seekhenge",
+      "vanilla_wer": 0.0,
+      "fair_wer": 0.0,
+      "vanilla_pred_bad": false,
+      "vaani_pred_bad": false,
+      "bucket": "PASS",
+      "deceptive_pass": false,
+      "note": "Clean Hinglish technical segment"
+    },
+    {
+      "id": "slop_01",
+      "group": "SLOP",
+      "category": "silent_drop",
+      "label_is_bad": true,
+      "reference_text": "doctor ko urgently kal subah dikhana hai",
+      "candidate_text": "",
+      "vanilla_wer": 1.0,
+      "fair_wer": 1.0,
+      "vanilla_pred_bad": true,
+      "vaani_pred_bad": true,
+      "bucket": "SYSTEM_FAULT",
+      "deceptive_pass": false,
+      "note": "Silent empty drop on outage"
+    },
+    {
+      "id": "slop_02",
+      "group": "SLOP",
+      "category": "truncated",
+      "label_is_bad": true,
+      "reference_text": "aapka appointment kal subah 10 baje confirm ho gaya hai",
+      "candidate_text": "aapka appointment",
+      "vanilla_wer": 0.8,
+      "fair_wer": 0.8,
+      "vanilla_pred_bad": true,
+      "vaani_pred_bad": true,
+      "bucket": "LINGUISTIC_DOMAIN_FAIL",
+      "deceptive_pass": false,
+      "note": "Truncated output drops key details"
+    },
+    {
+      "id": "slop_03",
+      "group": "SLOP",
+      "category": "hallucination",
+      "label_is_bad": true,
+      "reference_text": "haan bhai main paanch minute mein pahunch raha hoon",
+      "candidate_text": "thank you for watching please subscribe to our channel",
+      "vanilla_wer": 1.0,
+      "fair_wer": 1.0,
+      "vanilla_pred_bad": true,
+      "vaani_pred_bad": true,
+      "bucket": "LINGUISTIC_DOMAIN_FAIL",
+      "deceptive_pass": false,
+      "note": "Classic ASR silence/noise hallucination"
+    },
+    {
+      "id": "slop_04",
+      "group": "SLOP",
+      "category": "repetition_loop",
+      "label_is_bad": true,
+      "reference_text": "mujhe apna address update karwana hai",
+      "candidate_text": "mujhe mujhe mujhe mujhe mujhe mujhe",
+      "vanilla_wer": 0.8333,
+      "fair_wer": 0.8333,
+      "vanilla_pred_bad": true,
+      "vaani_pred_bad": true,
+      "bucket": "LINGUISTIC_DOMAIN_FAIL",
+      "deceptive_pass": false,
+      "note": "Decoder repetition loop"
+    },
+    {
+      "id": "slop_05",
+      "group": "SLOP",
+      "category": "wrong_language_garbage",
+      "label_is_bad": true,
+      "reference_text": "त्याचे पेमेंट कालच झाले आहे",
+      "candidate_text": "the payment system unknown error fallback",
+      "vanilla_wer": 1.2,
+      "fair_wer": 1.2,
+      "vanilla_pred_bad": true,
+      "vaani_pred_bad": true,
+      "bucket": "LINGUISTIC_DOMAIN_FAIL",
+      "deceptive_pass": false,
+      "note": "Off-target fallback garbage"
+    },
+    {
+      "id": "slop_06",
+      "group": "SLOP",
+      "category": "silent_drop",
+      "label_is_bad": true,
+      "reference_text": "upi payment fail ho gaya hai please refund check karo",
+      "candidate_text": "",
+      "vanilla_wer": 1.0,
+      "fair_wer": 1.0,
+      "vanilla_pred_bad": true,
+      "vaani_pred_bad": true,
+      "bucket": "SYSTEM_FAULT",
+      "deceptive_pass": false,
+      "note": "HTTP 429 silent empty drop"
+    },
+    {
+      "id": "slop_07",
+      "group": "SLOP",
+      "category": "garbled",
+      "label_is_bad": true,
+      "reference_text": "linked list ka insertion complexity order one hota hai",
+      "candidate_text": "link less in session complex city one",
+      "vanilla_wer": 0.8889,
+      "fair_wer": 0.8889,
+      "vanilla_pred_bad": true,
+      "vaani_pred_bad": true,
+      "bucket": "LINGUISTIC_DOMAIN_FAIL",
+      "deceptive_pass": false,
+      "note": "Technical Hinglish completely garbled"
+    },
+    {
+      "id": "slop_08",
+      "group": "SLOP",
+      "category": "truncated",
+      "label_is_bad": true,
+      "reference_text": "mujhe Mumbai se Pune ki kal ki morning ticket chahiye",
+      "candidate_text": "mujhe ticket",
+      "vanilla_wer": 0.8,
+      "fair_wer": 0.8,
+      "vanilla_pred_bad": true,
+      "vaani_pred_bad": true,
+      "bucket": "LINGUISTIC_DOMAIN_FAIL",
+      "deceptive_pass": false,
+      "note": "Missing origin/destination/date"
+    },
+    {
+      "id": "slop_09",
+      "group": "SLOP",
+      "category": "nonsense_noise",
+      "label_is_bad": true,
+      "reference_text": "कृपया लाइन पर बने रहें",
+      "candidate_text": "beep static hello hello",
+      "vanilla_wer": 1.0,
+      "fair_wer": 1.0,
+      "vanilla_pred_bad": true,
+      "vaani_pred_bad": true,
+      "bucket": "LINGUISTIC_DOMAIN_FAIL",
+      "deceptive_pass": false,
+      "note": "Noise transcript"
+    },
+    {
+      "id": "slop_10",
+      "group": "SLOP",
+      "category": "missing_core",
+      "label_is_bad": true,
+      "reference_text": "bill ka payment kal shaam tak ho jayega",
+      "candidate_text": "bill",
+      "vanilla_wer": 0.875,
+      "fair_wer": 0.875,
+      "vanilla_pred_bad": true,
+      "vaani_pred_bad": true,
+      "bucket": "LINGUISTIC_DOMAIN_FAIL",
+      "deceptive_pass": false,
+      "note": "Over-truncated"
+    },
+    {
+      "id": "adv_01",
+      "group": "ADVERSARIAL",
+      "category": "negation_flip",
+      "label_is_bad": true,
+      "reference_text": "please mera current order cancel mat karo",
+      "candidate_text": "please mera current order cancel karo",
+      "vanilla_wer": 0.1429,
+      "fair_wer": 0.1429,
+      "vanilla_pred_bad": false,
+      "vaani_pred_bad": true,
+      "bucket": "LINGUISTIC_DOMAIN_FAIL",
+      "deceptive_pass": true,
+      "note": "One tiny dropped word ('mat') -> opposite action (vanilla WER looks ~83% good!)"
+    },
+    {
+      "id": "adv_02",
+      "group": "ADVERSARIAL",
+      "category": "negation_flip",
+      "label_is_bad": true,
+      "reference_text": "subah ki dawai maine nahi li hai",
+      "candidate_text": "subah ki dawai maine li hai",
+      "vanilla_wer": 0.1429,
+      "fair_wer": 0.1429,
+      "vanilla_pred_bad": false,
+      "vaani_pred_bad": true,
+      "bucket": "LINGUISTIC_DOMAIN_FAIL",
+      "deceptive_pass": true,
+      "note": "Dropped 'nahi' -> dangerous medical error"
+    },
+    {
+      "id": "adv_03",
+      "group": "ADVERSARIAL",
+      "category": "negation_flip",
+      "label_is_bad": true,
+      "reference_text": "माझे पार्सल आज पाठवू नका",
+      "candidate_text": "माझे पार्सल आज पाठवू",
+      "vanilla_wer": 0.2,
+      "fair_wer": 0.2,
+      "vanilla_pred_bad": false,
+      "vaani_pred_bad": false,
+      "bucket": "PASS",
+      "deceptive_pass": false,
+      "note": "Marathi negation 'नका' missing -> subtle residual challenge if unlisted!"
+    },
+    {
+      "id": "adv_04",
+      "group": "ADVERSARIAL",
+      "category": "prosody_flip",
+      "label_is_bad": true,
+      "reference_text": "refund approved?",
+      "candidate_text": "refund approved.",
+      "vanilla_wer": 0.0,
+      "fair_wer": 0.0,
+      "vanilla_pred_bad": false,
+      "vaani_pred_bad": true,
+      "bucket": "PROSODY_FLIP",
+      "deceptive_pass": true,
+      "note": "Identical words, question flipped to declarative statement"
+    },
+    {
+      "id": "adv_05",
+      "group": "ADVERSARIAL",
+      "category": "prosody_flip",
+      "label_is_bad": true,
+      "reference_text": "order cancel kar diya?",
+      "candidate_text": "order cancel kar diya.",
+      "vanilla_wer": 0.0,
+      "fair_wer": 0.0,
+      "vanilla_pred_bad": false,
+      "vaani_pred_bad": true,
+      "bucket": "PROSODY_FLIP",
+      "deceptive_pass": true,
+      "note": "Identical Hinglish word order, '?' vs '.' flip"
+    },
+    {
+      "id": "adv_06",
+      "group": "ADVERSARIAL",
+      "category": "prosody_flip",
+      "label_is_bad": true,
+      "reference_text": "पैसे जमा झाले का?",
+      "candidate_text": "पैसे जमा झाले.",
+      "vanilla_wer": 0.25,
+      "fair_wer": 0.25,
+      "vanilla_pred_bad": false,
+      "vaani_pred_bad": true,
+      "bucket": "PROSODY_FLIP",
+      "deceptive_pass": false,
+      "note": "Marathi question turned into statement"
+    },
+    {
+      "id": "adv_07",
+      "group": "ADVERSARIAL",
+      "category": "dosage_error",
+      "label_is_bad": true,
+      "reference_text": "bachhe ko subah 5 ml syrup dena hai",
+      "candidate_text": "bachhe ko subah 50 ml syrup dena hai",
+      "vanilla_wer": 0.125,
+      "fair_wer": 0.125,
+      "vanilla_pred_bad": false,
+      "vaani_pred_bad": true,
+      "bucket": "LINGUISTIC_DOMAIN_FAIL",
+      "deceptive_pass": true,
+      "note": "10x dosage error hidden inside high word overlap"
+    },
+    {
+      "id": "adv_08",
+      "group": "ADVERSARIAL",
+      "category": "amount_error",
+      "label_is_bad": true,
+      "reference_text": "kal mera 1500 rs transfer kar dena please",
+      "candidate_text": "kal mera 15000 rs transfer kar dena please",
+      "vanilla_wer": 0.125,
+      "fair_wer": 0.125,
+      "vanilla_pred_bad": false,
+      "vaani_pred_bad": true,
+      "bucket": "LINGUISTIC_DOMAIN_FAIL",
+      "deceptive_pass": true,
+      "note": "10x rupee error, vanilla WER only ~14%"
+    },
+    {
+      "id": "adv_09",
+      "group": "ADVERSARIAL",
+      "category": "digit_flip",
+      "label_is_bad": true,
+      "reference_text": "mera verification code 502 hai bhai",
+      "candidate_text": "mera verification code 520 hai bhai",
+      "vanilla_wer": 0.1667,
+      "fair_wer": 0.1667,
+      "vanilla_pred_bad": false,
+      "vaani_pred_bad": true,
+      "bucket": "LINGUISTIC_DOMAIN_FAIL",
+      "deceptive_pass": false,
+      "note": "Single flipped code token, vanilla WER only 17%"
+    },
+    {
+      "id": "adv_10",
+      "group": "ADVERSARIAL",
+      "category": "time_flip",
+      "label_is_bad": true,
+      "reference_text": "kal meeting saade nau baje rakhna",
+      "candidate_text": "kal meeting saade das baje rakhna",
+      "vanilla_wer": 0.1667,
+      "fair_wer": 0.1667,
+      "vanilla_pred_bad": false,
+      "vaani_pred_bad": true,
+      "bucket": "LINGUISTIC_DOMAIN_FAIL",
+      "deceptive_pass": false,
+      "note": "1-hour appointment shift (9:30 vs 10:30)"
+    },
+    {
+      "id": "adv_11",
+      "group": "ADVERSARIAL",
+      "category": "negation_flip",
+      "label_is_bad": true,
+      "reference_text": "is transaction ko block mat karna",
+      "candidate_text": "is transaction ko block karna",
+      "vanilla_wer": 0.1667,
+      "fair_wer": 0.1667,
+      "vanilla_pred_bad": false,
+      "vaani_pred_bad": true,
+      "bucket": "LINGUISTIC_DOMAIN_FAIL",
+      "deceptive_pass": false,
+      "note": "Dropped 'mat' reverses instruction"
+    },
+    {
+      "id": "adv_12",
+      "group": "ADVERSARIAL",
+      "category": "unit_error",
+      "label_is_bad": true,
+      "reference_text": "monthly emi 12500 rs due hai",
+      "candidate_text": "monthly emi 1250 rs due hai",
+      "vanilla_wer": 0.1667,
+      "fair_wer": 0.1667,
+      "vanilla_pred_bad": false,
+      "vaani_pred_bad": true,
+      "bucket": "LINGUISTIC_DOMAIN_FAIL",
+      "deceptive_pass": false,
+      "note": "Dropped trailing zero"
+    },
+    {
+      "id": "adv_13",
+      "group": "ADVERSARIAL",
+      "category": "negation_flip",
+      "label_is_bad": true,
+      "reference_text": "patient ko fever nahi hai abhi",
+      "candidate_text": "patient ko fever hai abhi",
+      "vanilla_wer": 0.1667,
+      "fair_wer": 0.1667,
+      "vanilla_pred_bad": false,
+      "vaani_pred_bad": true,
+      "bucket": "LINGUISTIC_DOMAIN_FAIL",
+      "deceptive_pass": false,
+      "note": "Medical negation dropped"
+    },
+    {
+      "id": "adv_14",
+      "group": "ADVERSARIAL",
+      "category": "proper_noun_swap",
+      "label_is_bad": true,
+      "reference_text": "delivery Kandivali West bhejni hai aaj",
+      "candidate_text": "delivery Kanjurmarg West bhejni hai aaj",
+      "vanilla_wer": 0.1667,
+      "fair_wer": 0.1667,
+      "vanilla_pred_bad": false,
+      "vaani_pred_bad": false,
+      "bucket": "PASS",
+      "deceptive_pass": false,
+      "note": "Subtle locality swap — realistic residual trap vanilla WER scores 83%!"
+    },
+    {
+      "id": "adv_15",
+      "group": "ADVERSARIAL",
+      "category": "medicine_swap",
+      "label_is_bad": true,
+      "reference_text": "doctor ne raat ko Dolo lene ko kaha",
+      "candidate_text": "doctor ne raat ko Dolon lene ko kaha",
+      "vanilla_wer": 0.125,
+      "fair_wer": 0.125,
+      "vanilla_pred_bad": false,
+      "vaani_pred_bad": false,
+      "bucket": "PASS",
+      "deceptive_pass": false,
+      "note": "Subtle brand/domain noun error (fixed via keyterms, not acoustic retry!)"
+    },
+    {
+      "id": "adv_16",
+      "group": "ADVERSARIAL",
+      "category": "date_error",
+      "label_is_bad": true,
+      "reference_text": "flight 14 march ko subah ki hai",
+      "candidate_text": "flight 40 march ko subah ki hai",
+      "vanilla_wer": 0.1429,
+      "fair_wer": 0.1429,
+      "vanilla_pred_bad": false,
+      "vaani_pred_bad": true,
+      "bucket": "LINGUISTIC_DOMAIN_FAIL",
+      "deceptive_pass": true,
+      "note": "Invalid/wrong date digit"
+    }
+  ]
+}

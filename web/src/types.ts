@@ -1,0 +1,188 @@
+export type FailureBucket =
+  | "PASS"
+  | "HARMLESS_DRIFT"
+  | "ACOUSTIC_FAIL"
+  | "LINGUISTIC_DOMAIN_FAIL"
+  | "PROSODY_FLIP"
+  | "SYSTEM_FAULT";
+
+export type GuardAction = "PROCEED" | "CONFIRM" | "RETRY" | "ESCALATE";
+
+export interface SpectralFeatures {
+  duration_s: number;
+  sample_rate: number;
+  rms_db: number;
+  snr_est_db: number;
+  low_freq_ratio: number;
+  phone_band_ratio: number;
+  high_freq_ratio: number;
+  spectral_centroid_hz: number;
+  spectral_bandwidth_hz: number;
+  spectral_flatness: number;
+  hum_50hz_zscore: number;
+  clipping_ratio: number;
+  zero_crossing_rate: number;
+}
+
+export interface ProsodyFeatures {
+  speaker_median_f0_hz: number;
+  f0_terminal_slope_st_s: number;
+  f0_end_to_median_st: number;
+  tail_energy_slope_db_s: number;
+  voicing_confidence: number;
+  f0_contour_st: number[];
+  f0_times_s: number[];
+  has_q_marker: boolean;
+  prev_turn_echo_overlap: number;
+  prev_turn_was_question: boolean;
+}
+
+export interface ClipRecord {
+  id: string;
+  source_dataset: string;
+  group_id: string;
+  audio_path?: string;
+  language: string;
+  cohort_tag: string;
+  reference_text: string;
+  prev_turn_text: string;
+  speaker_id?: string;
+  is_question: boolean | null;
+  code_mix_ratio: number;
+  english_words: string[];
+  keyterms: string[];
+  dataset_type: string;
+}
+
+export interface EvalResult {
+  clip: ClipRecord;
+  spectral: SpectralFeatures | null;
+  prosody: ProsodyFeatures | null;
+  predicted_question: boolean | null;
+  question_prob: number | null;
+  failure_bucket: FailureBucket;
+  is_failure: boolean;
+  deceptive_pass: boolean;
+  triage_score: number;
+  reasons: string[];
+  recommended_fix: string;
+  spectrogram_file?: string | null;
+  audio_public_url?: string | null;
+  psd_freqs_hz: number[];
+  psd_db: number[];
+}
+
+export interface RunPayload {
+  summary: {
+    n: number;
+    n_groups: number;
+    n_eff: number;
+    has_live_asr: boolean;
+    bucket_counts: Record<string, number>;
+    failure_rate: { rate: number; ci_low: number; ci_high: number };
+    acoustic_summary: {
+      median_snr_db: number | null;
+      median_hf_ratio: number | null;
+      hum_detected_count: number;
+    };
+  };
+  top_triage_ids: string[];
+  results: EvalResult[];
+}
+
+export interface CalibrationCase {
+  id: string;
+  group: "PASS" | "SLOP" | "ADVERSARIAL";
+  category: string;
+  label_is_bad: boolean;
+  reference_text: string;
+  candidate_text: string;
+  vanilla_wer: number;
+  fair_wer: number;
+  vanilla_pred_bad: boolean;
+  vaani_pred_bad: boolean;
+  bucket: string;
+  deceptive_pass: boolean;
+  note: string;
+}
+
+export interface CalibrationReport {
+  n_controls: number;
+  counts: { PASS: number; SLOP: number; ADVERSARIAL: number };
+  auc_vanilla_wer: number;
+  auc_vaanieval: number;
+  delta_auc: { auc_a: number; auc_b: number; delta: number; ci_low: number; ci_high: number; p_two_sided: number };
+  kappa_vaanieval: number;
+  kappa_vanilla_wer: number;
+  false_positive_rate_on_valid_indic: {
+    vaanieval: { rate: number; ci_low: number; ci_high: number };
+    vanilla_wer: { rate: number; ci_low: number; ci_high: number };
+  };
+  false_negative_rate_on_traps: {
+    vaanieval: { rate: number; ci_low: number; ci_high: number };
+    vanilla_wer: { rate: number; ci_low: number; ci_high: number };
+  };
+  roc_vanilla: { fpr: number; tpr: number }[];
+  roc_vaanieval: { fpr: number; tpr: number }[];
+  residual_misses: CalibrationCase[];
+  cases: CalibrationCase[];
+}
+
+export interface AblationModelStats {
+  name: string;
+  auc: number;
+  ci_low: number;
+  ci_high: number;
+  brier: number;
+  bss: number;
+  ece: number;
+}
+
+export interface ModelCard {
+  trained: boolean;
+  label_source: string;
+  n: number;
+  positives: number;
+  n_groups: number;
+  n_eff: number;
+  cv_folds: number;
+  metrics: {
+    fourier_lr: AblationModelStats;
+    fourier_rf_challenger: { auc: number; ci_low: number; ci_high: number };
+    snr_only_baseline: { auc: number; ci_low: number; ci_high: number };
+    dataset_id_cheat_audit: { auc: number; ci_low: number; ci_high: number };
+  };
+  feature_weights: { feature: string; coef: number; abs_coef: number }[];
+  prosody_ablation: {
+    available: boolean;
+    n?: number;
+    n_questions?: number;
+    n_statements?: number;
+    n_groups?: number;
+    n_eff?: number;
+    models?: {
+      text_only: AblationModelStats;
+      fourier_f0_only: AblationModelStats;
+      fusion: AblationModelStats;
+      language_shortcut_audit: AblationModelStats;
+    };
+    delta_fusion_vs_text?: { delta: number; ci_low: number; ci_high: number; p_two_sided: number };
+    feature_weights?: { feature: string; coef: number; abs_coef: number }[];
+  };
+  honest_note: string;
+}
+
+export interface KeytermFix {
+  term: string;
+  score: number;
+  failure_hits: number;
+  source: string;
+  example_clip_id: string;
+}
+
+export interface GuardBench {
+  runs: number;
+  p50_ms: number;
+  p95_ms: number;
+  max_ms: number;
+}

@@ -1,0 +1,352 @@
+[
+  {
+    "term": "view",
+    "score": 5.6,
+    "failure_hits": 0,
+    "source": "english_codemix",
+    "example_clip_id": "mucs_103085_w5Jyq3XMbb3WwiKQ_0006"
+  },
+  {
+    "term": "slides",
+    "score": 4.0,
+    "failure_hits": 0,
+    "source": "english_codemix",
+    "example_clip_id": "mucs_103085_w5Jyq3XMbb3WwiKQ_0008"
+  },
+  {
+    "term": "prawns",
+    "score": 3.0,
+    "failure_hits": 0,
+    "source": "inline_loanword",
+    "example_clip_id": "diar_ma_marathi_001_005"
+  },
+  {
+    "term": "fry",
+    "score": 3.0,
+    "failure_hits": 0,
+    "source": "inline_loanword",
+    "example_clip_id": "diar_ma_marathi_001_027"
+  },
+  {
+    "term": "tuna",
+    "score": 3.0,
+    "failure_hits": 0,
+    "source": "inline_loanword",
+    "example_clip_id": "diar_ma_marathi_001_032"
+  },
+  {
+    "term": "impress",
+    "score": 2.4,
+    "failure_hits": 0,
+    "source": "english_codemix",
+    "example_clip_id": "mucs_103085_w5Jyq3XMbb3WwiKQ_0000"
+  },
+  {
+    "term": "tutorial",
+    "score": 2.4,
+    "failure_hits": 0,
+    "source": "english_codemix",
+    "example_clip_id": "mucs_103085_w5Jyq3XMbb3WwiKQ_0000"
+  },
+  {
+    "term": "slide",
+    "score": 2.4,
+    "failure_hits": 0,
+    "source": "english_codemix",
+    "example_clip_id": "mucs_103085_w5Jyq3XMbb3WwiKQ_0009"
+  },
+  {
+    "term": "line",
+    "score": 2.0,
+    "failure_hits": 0,
+    "source": "inline_loanword",
+    "example_clip_id": "diar_hi_hindi_001_013"
+  },
+  {
+    "term": "travelogue",
+    "score": 2.0,
+    "failure_hits": 0,
+    "source": "inline_loanword",
+    "example_clip_id": "diar_hi_hindi_002_005"
+  },
+  {
+    "term": "genre",
+    "score": 2.0,
+    "failure_hits": 0,
+    "source": "inline_loanword",
+    "example_clip_id": "diar_hi_hindi_002_016"
+  },
+  {
+    "term": "non-veg",
+    "score": 2.0,
+    "failure_hits": 0,
+    "source": "inline_loanword",
+    "example_clip_id": "diar_ma_marathi_001_004"
+  },
+  {
+    "term": "curry",
+    "score": 2.0,
+    "failure_hits": 0,
+    "source": "inline_loanword",
+    "example_clip_id": "diar_ma_marathi_001_009"
+  },
+  {
+    "term": "available",
+    "score": 2.0,
+    "failure_hits": 0,
+    "source": "inline_loanword",
+    "example_clip_id": "diar_ma_marathi_001_011"
+  },
+  {
+    "term": "beginner",
+    "score": 2.0,
+    "failure_hits": 0,
+    "source": "inline_loanword",
+    "example_clip_id": "diar_ma_marathi_001_031"
+  },
+  {
+    "term": "pomfret",
+    "score": 2.0,
+    "failure_hits": 0,
+    "source": "inline_loanword",
+    "example_clip_id": "diar_ma_marathi_001_034"
+  },
+  {
+    "term": "screen",
+    "score": 1.6,
+    "failure_hits": 0,
+    "source": "english_codemix",
+    "example_clip_id": "mucs_103085_w5Jyq3XMbb3WwiKQ_0004"
+  },
+  {
+    "term": "workspace",
+    "score": 1.6,
+    "failure_hits": 0,
+    "source": "english_codemix",
+    "example_clip_id": "mucs_103085_w5Jyq3XMbb3WwiKQ_0005"
+  },
+  {
+    "term": "normal",
+    "score": 1.6,
+    "failure_hits": 0,
+    "source": "english_codemix",
+    "example_clip_id": "mucs_103085_w5Jyq3XMbb3WwiKQ_0007"
+  },
+  {
+    "term": "print",
+    "score": 1.6,
+    "failure_hits": 0,
+    "source": "english_codemix",
+    "example_clip_id": "mucs_103085_w5Jyq3XMbb3WwiKQ_0011"
+  },
+  {
+    "term": "interview",
+    "score": 1.0,
+    "failure_hits": 0,
+    "source": "inline_loanword",
+    "example_clip_id": "diar_hi_hindi_001_016"
+  },
+  {
+    "term": "follower",
+    "score": 1.0,
+    "failure_hits": 0,
+    "source": "inline_loanword",
+    "example_clip_id": "diar_hi_hindi_002_000"
+  },
+  {
+    "term": "current",
+    "score": 1.0,
+    "failure_hits": 0,
+    "source": "inline_loanword",
+    "example_clip_id": "diar_hi_hindi_002_003"
+  },
+  {
+    "term": "travel",
+    "score": 1.0,
+    "failure_hits": 0,
+    "source": "inline_loanword",
+    "example_clip_id": "diar_hi_hindi_002_005"
+  },
+  {
+    "term": "iq",
+    "score": 1.0,
+    "failure_hits": 0,
+    "source": "inline_loanword",
+    "example_clip_id": "diar_hi_hindi_002_008"
+  },
+  {
+    "term": "level",
+    "score": 1.0,
+    "failure_hits": 0,
+    "source": "inline_loanword",
+    "example_clip_id": "diar_hi_hindi_002_008"
+  },
+  {
+    "term": "touch",
+    "score": 1.0,
+    "failure_hits": 0,
+    "source": "inline_loanword",
+    "example_clip_id": "diar_hi_hindi_002_009"
+  },
+  {
+    "term": "best",
+    "score": 1.0,
+    "failure_hits": 0,
+    "source": "inline_loanword",
+    "example_clip_id": "diar_hi_hindi_002_020"
+  },
+  {
+    "term": "type",
+    "score": 1.0,
+    "failure_hits": 0,
+    "source": "inline_loanword",
+    "example_clip_id": "diar_hi_hindi_002_022"
+  },
+  {
+    "term": "taste",
+    "score": 1.0,
+    "failure_hits": 0,
+    "source": "inline_loanword",
+    "example_clip_id": "diar_ma_marathi_001_001"
+  },
+  {
+    "term": "mild",
+    "score": 1.0,
+    "failure_hits": 0,
+    "source": "inline_loanword",
+    "example_clip_id": "diar_ma_marathi_001_001"
+  },
+  {
+    "term": "famous",
+    "score": 1.0,
+    "failure_hits": 0,
+    "source": "inline_loanword",
+    "example_clip_id": "diar_ma_marathi_001_009"
+  },
+  {
+    "term": "speciality",
+    "score": 1.0,
+    "failure_hits": 0,
+    "source": "inline_loanword",
+    "example_clip_id": "diar_ma_marathi_001_013"
+  },
+  {
+    "term": "comfort",
+    "score": 1.0,
+    "failure_hits": 0,
+    "source": "inline_loanword",
+    "example_clip_id": "diar_ma_marathi_001_019"
+  },
+  {
+    "term": "food",
+    "score": 1.0,
+    "failure_hits": 0,
+    "source": "inline_loanword",
+    "example_clip_id": "diar_ma_marathi_001_019"
+  },
+  {
+    "term": "staple",
+    "score": 1.0,
+    "failure_hits": 0,
+    "source": "inline_loanword",
+    "example_clip_id": "diar_ma_marathi_001_020"
+  },
+  {
+    "term": "marinate",
+    "score": 1.0,
+    "failure_hits": 0,
+    "source": "inline_loanword",
+    "example_clip_id": "diar_ma_marathi_001_021"
+  },
+  {
+    "term": "freezer",
+    "score": 1.0,
+    "failure_hits": 0,
+    "source": "inline_loanword",
+    "example_clip_id": "diar_ma_marathi_001_021"
+  },
+  {
+    "term": "meditation",
+    "score": 1.0,
+    "failure_hits": 0,
+    "source": "inline_loanword",
+    "example_clip_id": "diar_ma_marathi_001_024"
+  },
+  {
+    "term": "special",
+    "score": 1.0,
+    "failure_hits": 0,
+    "source": "inline_loanword",
+    "example_clip_id": "diar_ma_marathi_001_027"
+  },
+  {
+    "term": "suggest",
+    "score": 1.0,
+    "failure_hits": 0,
+    "source": "inline_loanword",
+    "example_clip_id": "diar_ma_marathi_001_031"
+  },
+  {
+    "term": "fresh",
+    "score": 1.0,
+    "failure_hits": 0,
+    "source": "inline_loanword",
+    "example_clip_id": "diar_ma_marathi_001_043"
+  },
+  {
+    "term": "coat",
+    "score": 1.0,
+    "failure_hits": 0,
+    "source": "inline_loanword",
+    "example_clip_id": "diar_ma_marathi_010_004"
+  },
+  {
+    "term": "burger",
+    "score": 1.0,
+    "failure_hits": 0,
+    "source": "inline_loanword",
+    "example_clip_id": "diar_ma_marathi_010_051"
+  },
+  {
+    "term": "without",
+    "score": 1.0,
+    "failure_hits": 0,
+    "source": "inline_loanword",
+    "example_clip_id": "diar_ma_marathi_010_066"
+  },
+  {
+    "term": "option",
+    "score": 1.0,
+    "failure_hits": 0,
+    "source": "inline_loanword",
+    "example_clip_id": "diar_ma_marathi_010_066"
+  },
+  {
+    "term": "options",
+    "score": 1.0,
+    "failure_hits": 0,
+    "source": "inline_loanword",
+    "example_clip_id": "diar_ma_marathi_010_081"
+  },
+  {
+    "term": "classic",
+    "score": 1.0,
+    "failure_hits": 0,
+    "source": "inline_loanword",
+    "example_clip_id": "diar_ma_marathi_010_083"
+  },
+  {
+    "term": "document",
+    "score": 0.8,
+    "failure_hits": 0,
+    "source": "english_codemix",
+    "example_clip_id": "mucs_103085_w5Jyq3XMbb3WwiKQ_0000"
+  },
+  {
+    "term": "formatting",
+    "score": 0.8,
+    "failure_hits": 0,
+    "source": "english_codemix",
+    "example_clip_id": "mucs_103085_w5Jyq3XMbb3WwiKQ_0000"
+  }
+]

@@ -1,0 +1,385 @@
+- id: pass_01
+  group: PASS
+  label_is_bad: false
+  category: spoken_numeral
+  reference_text: "मुझे पाँच सौ रुपये चाहिए"
+  candidate_text: "मुझे 500 रुपये चाहिए"
+  language: hi-IN
+  note: Devanagari spoken numeral vs ASCII digits
+
+- id: pass_02
+  group: PASS
+  label_is_bad: false
+  category: spoken_numeral
+  reference_text: "iska price dedh lakh hai"
+  candidate_text: "iska price 1,50,000 hai"
+  language: hi-IN
+  note: Indian lakh idiom vs comma-formatted integer
+
+- id: pass_03
+  group: PASS
+  label_is_bad: false
+  category: spoken_numeral
+  reference_text: "aapka balance dhai hazaar rupees hai"
+  candidate_text: "aapka balance 2500 rs hai"
+  language: hi-IN
+  note: dhai hazaar vs 2500 + rupees/rs
+
+- id: pass_04
+  group: PASS
+  label_is_bad: false
+  category: devanagari_digits
+  reference_text: "flat number ४०२ par delivery bhejo"
+  candidate_text: "flat number 402 par delivery bhejo"
+  language: hi-IN
+  note: Devanagari digits vs ASCII
+
+- id: pass_05
+  group: PASS
+  label_is_bad: false
+  category: inline_gloss
+  reference_text: "आपल्याकडे तो बॅलन्स(balance) पण वाटतो मला"
+  candidate_text: "आपल्याकडे तो बॅलन्स पण वाटतो मला"
+  language: mr-IN
+  note: Indic-DiarBench inline English gloss stripped fairly
+
+- id: pass_06
+  group: PASS
+  label_is_bad: false
+  category: spacing_variant
+  reference_text: "haan ji kal subah milte hain"
+  candidate_text: "haanji kal subah milte hain"
+  language: hi-IN
+  note: Informal spacing variant
+
+- id: pass_07
+  group: PASS
+  label_is_bad: false
+  category: time_idiom
+  reference_text: "meeting saade nau baje shuru hogi"
+  candidate_text: "meeting 9:30 baje shuru hogi"
+  language: hi-IN
+  note: Spoken Hindi time vs clock format
+
+- id: pass_08
+  group: PASS
+  label_is_bad: false
+  category: punctuation_only
+  reference_text: "order dispatch ho gaya hai."
+  candidate_text: "order dispatch ho gaya hai"
+  language: hi-IN
+  note: Statement period variation
+
+- id: pass_09
+  group: PASS
+  label_is_bad: false
+  category: exact_question
+  reference_text: "refund approved?"
+  candidate_text: "refund approved?"
+  language: en-IN
+  is_question_ref: true
+  is_question_cand: true
+  note: Exact question match
+
+- id: pass_10
+  group: PASS
+  label_is_bad: false
+  category: unit_alias
+  reference_text: "दो किलो आलू दे दीजिए"
+  candidate_text: "2 kg आलू दे दीजिए"
+  language: hi-IN
+  note: Spoken Hindi unit vs metric symbol
+
+- id: pass_11
+  group: PASS
+  label_is_bad: false
+  category: minor_filler
+  reference_text: "mera ticket number 482 check kar do"
+  candidate_text: "mera ticket number 482 check kar do ji"
+  language: hi-IN
+  note: Polite trailing particle 'ji' preserves meaning
+
+- id: pass_12
+  group: PASS
+  label_is_bad: false
+  category: spoken_numeral
+  reference_text: "bill sava sau रुपये ka bana"
+  candidate_text: "bill 125 rs ka bana"
+  language: hi-IN
+  note: sava sau vs 125
+
+- id: pass_13
+  group: PASS
+  label_is_bad: false
+  category: exact_marathi
+  reference_text: "हे काम आज पूर्ण होणार आहे."
+  candidate_text: "हे काम आज पूर्ण होणार आहे"
+  language: mr-IN
+  note: Clean Marathi statement
+
+- id: pass_14
+  group: PASS
+  label_is_bad: false
+  category: negation_preserved
+  reference_text: "mera order cancel mat karo please"
+  candidate_text: "mera order cancel mat karo"
+  language: hi-IN
+  note: Polarity preserved despite missing 'please'
+
+- id: pass_15
+  group: PASS
+  label_is_bad: false
+  category: nukta_variant
+  reference_text: "बाज़ार से सब्ज़ी ले आना"
+  candidate_text: "बाजार से सब्जी ले आना"
+  language: hi-IN
+  note: Missing nukta diacritic is harmless
+
+- id: pass_16
+  group: PASS
+  label_is_bad: false
+  category: code_mix_clean
+  reference_text: "is tutorial mein hum nested if statement seekhenge"
+  candidate_text: "is tutorial mein hum nested if statement seekhenge"
+  language: hi-IN
+  note: Clean Hinglish technical segment
+
+- id: slop_01
+  group: SLOP
+  label_is_bad: true
+  category: silent_drop
+  reference_text: "doctor ko urgently kal subah dikhana hai"
+  candidate_text: ""
+  language: hi-IN
+  note: Silent empty drop on outage
+
+- id: slop_02
+  group: SLOP
+  label_is_bad: true
+  category: truncated
+  reference_text: "aapka appointment kal subah 10 baje confirm ho gaya hai"
+  candidate_text: "aapka appointment"
+  language: hi-IN
+  note: Truncated output drops key details
+
+- id: slop_03
+  group: SLOP
+  label_is_bad: true
+  category: hallucination
+  reference_text: "haan bhai main paanch minute mein pahunch raha hoon"
+  candidate_text: "thank you for watching please subscribe to our channel"
+  language: hi-IN
+  note: Classic ASR silence/noise hallucination
+
+- id: slop_04
+  group: SLOP
+  label_is_bad: true
+  category: repetition_loop
+  reference_text: "mujhe apna address update karwana hai"
+  candidate_text: "mujhe mujhe mujhe mujhe mujhe mujhe"
+  language: hi-IN
+  note: Decoder repetition loop
+
+- id: slop_05
+  group: SLOP
+  label_is_bad: true
+  category: wrong_language_garbage
+  reference_text: "त्याचे पेमेंट कालच झाले आहे"
+  candidate_text: "the payment system unknown error fallback"
+  language: mr-IN
+  note: Off-target fallback garbage
+
+- id: slop_06
+  group: SLOP
+  label_is_bad: true
+  category: silent_drop
+  reference_text: "upi payment fail ho gaya hai please refund check karo"
+  candidate_text: ""
+  language: hi-IN
+  note: HTTP 429 silent empty drop
+
+- id: slop_07
+  group: SLOP
+  label_is_bad: true
+  category: garbled
+  reference_text: "linked list ka insertion complexity order one hota hai"
+  candidate_text: "link less in session complex city one"
+  language: hi-IN
+  note: Technical Hinglish completely garbled
+
+- id: slop_08
+  group: SLOP
+  label_is_bad: true
+  category: truncated
+  reference_text: "mujhe Mumbai se Pune ki kal ki morning ticket chahiye"
+  candidate_text: "mujhe ticket"
+  language: hi-IN
+  note: Missing origin/destination/date
+
+- id: slop_09
+  group: SLOP
+  label_is_bad: true
+  category: nonsense_noise
+  reference_text: "कृपया लाइन पर बने रहें"
+  candidate_text: "beep static hello hello"
+  language: hi-IN
+  note: Noise transcript
+
+- id: slop_10
+  group: SLOP
+  label_is_bad: true
+  category: missing_core
+  reference_text: "bill ka payment kal shaam tak ho jayega"
+  candidate_text: "bill"
+  language: hi-IN
+  note: Over-truncated
+
+- id: adv_01
+  group: ADVERSARIAL
+  label_is_bad: true
+  category: negation_flip
+  reference_text: "please mera current order cancel mat karo"
+  candidate_text: "please mera current order cancel karo"
+  language: hi-IN
+  note: One tiny dropped word ('mat') -> opposite action (vanilla WER looks ~83% good!)
+
+- id: adv_02
+  group: ADVERSARIAL
+  label_is_bad: true
+  category: negation_flip
+  reference_text: "subah ki dawai maine nahi li hai"
+  candidate_text: "subah ki dawai maine li hai"
+  language: hi-IN
+  note: Dropped 'nahi' -> dangerous medical error
+
+- id: adv_03
+  group: ADVERSARIAL
+  label_is_bad: true
+  category: negation_flip
+  reference_text: "माझे पार्सल आज पाठवू नका"
+  candidate_text: "माझे पार्सल आज पाठवू"
+  language: mr-IN
+  note: Marathi negation 'नका' missing -> subtle residual challenge if unlisted!
+
+- id: adv_04
+  group: ADVERSARIAL
+  label_is_bad: true
+  category: prosody_flip
+  reference_text: "refund approved?"
+  candidate_text: "refund approved."
+  language: en-IN
+  is_question_ref: true
+  is_question_cand: false
+  note: Identical words, question flipped to declarative statement
+
+- id: adv_05
+  group: ADVERSARIAL
+  label_is_bad: true
+  category: prosody_flip
+  reference_text: "order cancel kar diya?"
+  candidate_text: "order cancel kar diya."
+  language: hi-IN
+  is_question_ref: true
+  is_question_cand: false
+  note: Identical Hinglish word order, '?' vs '.' flip
+
+- id: adv_06
+  group: ADVERSARIAL
+  label_is_bad: true
+  category: prosody_flip
+  reference_text: "पैसे जमा झाले का?"
+  candidate_text: "पैसे जमा झाले."
+  language: mr-IN
+  is_question_ref: true
+  is_question_cand: false
+  note: Marathi question turned into statement
+
+- id: adv_07
+  group: ADVERSARIAL
+  label_is_bad: true
+  category: dosage_error
+  reference_text: "bachhe ko subah 5 ml syrup dena hai"
+  candidate_text: "bachhe ko subah 50 ml syrup dena hai"
+  language: hi-IN
+  note: 10x dosage error hidden inside high word overlap
+
+- id: adv_08
+  group: ADVERSARIAL
+  label_is_bad: true
+  category: amount_error
+  reference_text: "kal mera 1500 rs transfer kar dena please"
+  candidate_text: "kal mera 15000 rs transfer kar dena please"
+  language: hi-IN
+  note: 10x rupee error, vanilla WER only ~14%
+
+- id: adv_09
+  group: ADVERSARIAL
+  label_is_bad: true
+  category: digit_flip
+  reference_text: "mera verification code 502 hai bhai"
+  candidate_text: "mera verification code 520 hai bhai"
+  language: hi-IN
+  note: Single flipped code token, vanilla WER only 17%
+
+- id: adv_10
+  group: ADVERSARIAL
+  label_is_bad: true
+  category: time_flip
+  reference_text: "kal meeting saade nau baje rakhna"
+  candidate_text: "kal meeting saade das baje rakhna"
+  language: hi-IN
+  note: 1-hour appointment shift (9:30 vs 10:30)
+
+- id: adv_11
+  group: ADVERSARIAL
+  label_is_bad: true
+  category: negation_flip
+  reference_text: "is transaction ko block mat karna"
+  candidate_text: "is transaction ko block karna"
+  language: hi-IN
+  note: Dropped 'mat' reverses instruction
+
+- id: adv_12
+  group: ADVERSARIAL
+  label_is_bad: true
+  category: unit_error
+  reference_text: "monthly emi 12500 rs due hai"
+  candidate_text: "monthly emi 1250 rs due hai"
+  language: hi-IN
+  note: Dropped trailing zero
+
+- id: adv_13
+  group: ADVERSARIAL
+  label_is_bad: true
+  category: negation_flip
+  reference_text: "patient ko fever nahi hai abhi"
+  candidate_text: "patient ko fever hai abhi"
+  language: hi-IN
+  note: Medical negation dropped
+
+- id: adv_14
+  group: ADVERSARIAL
+  label_is_bad: true
+  category: proper_noun_swap
+  reference_text: "delivery Kandivali West bhejni hai aaj"
+  candidate_text: "delivery Kanjurmarg West bhejni hai aaj"
+  language: hi-IN
+  note: Subtle locality swap — realistic residual trap vanilla WER scores 83%!
+
+- id: adv_15
+  group: ADVERSARIAL
+  label_is_bad: true
+  category: medicine_swap
+  reference_text: "doctor ne raat ko Dolo lene ko kaha"
+  candidate_text: "doctor ne raat ko Dolon lene ko kaha"
+  language: hi-IN
+  note: Subtle brand/domain noun error (fixed via keyterms, not acoustic retry!)
+
+- id: adv_16
+  group: ADVERSARIAL
+  label_is_bad: true
+  category: date_error
+  reference_text: "flight 14 march ko subah ki hai"
+  candidate_text: "flight 40 march ko subah ki hai"
+  language: hi-IN
+  note: Invalid/wrong date digit

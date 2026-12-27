@@ -1,0 +1,24 @@
+name: VaaniEval CI Gate
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  test-and-calibrate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install package + dev deps
+        run: pip install -e ".[dev]"
+      - name: Run offline unit tests (zero API keys required)
+        run: pytest
+      - name: Run evaluator meta-calibration gate
+        run: vaanieval calibrate --out runs/ci_calibration.json
+      # Uncomment when baseline.json + candidate.json are committed or fetched from artifacts:
+      # - name: 3-state statistical regression gate (exit 1 on significant regression)
+      #   run: vaanieval compare runs/baseline.json runs/candidate.json --min-practical-drop 0.02

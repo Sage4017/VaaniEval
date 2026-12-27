@@ -1,0 +1,32 @@
+# Secrets & local env
+.env
+.env.local
+*.key
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.venv/
+dist/
+build/
+
+# Local caches & heavy downloads
+.vaanieval_cache/
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
+data/public/
+data/custom/*
+!data/custom/.gitkeep
+runs/*.tmp
+
+# Node / Web
+web/node_modules/
+web/dist/
+.vercel/
+
+# OS
+.DS_Store
+Thumbs.db
