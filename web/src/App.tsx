@@ -4,6 +4,18 @@ import { ArrowRight, Check, Copy, Mic, SearchX, Square, Upload } from "lucide-re
 import { F0ContourChart, PsdMiniChart, RocChart } from "./components/Charts";
 import { ActionableEmptyState, UnderlineTabs } from "./components/MotionPrimitives";
 import { VaaniLogo } from "./components/VaaniLogo";
+import { WaveformPlayer } from "./components/WaveformPlayer";
+import { BlurText } from "./components/reactbits/BlurText";
+import { CountUp } from "./components/reactbits/CountUp";
+import { Magnet } from "./components/reactbits/Magnet";
+import { PaperDotGrid } from "./components/reactbits/DotGrid";
+import { TranscriptCompare } from "./components/aceternity/Compare";
+import { TracingBeam } from "./components/aceternity/TracingBeam";
+import { AnimatedTooltip } from "./components/aceternity/AnimatedTooltip";
+import { FillButton } from "./components/paceui/FillButton";
+import { ScrollProgress } from "./components/paceui/ScrollProgress";
+import { Reveal } from "./components/paceui/Reveal";
+import { ScrambleText } from "./components/paceui/ScrambleText";
 import type {
   CalibrationReport,
   EvalResult,
@@ -268,6 +280,7 @@ export default function App() {
   return (
     <div className="shell">
       <header className="topbar">
+        <ScrollProgress />
         <div className="topbar-inner">
           <button className="brand" onClick={() => setTab("overview")} aria-label="VaaniEval home">
             <VaaniLogo size={26} />
@@ -287,7 +300,7 @@ export default function App() {
 
           <span className="status-note">
             <span className="status-dot" />
-            {liveMode ? "Live local" : "CC-BY-4.0 run"}
+            <ScrambleText text={liveMode ? "Live local" : "CC-BY-4.0 run"} />
           </span>
         </div>
       </header>
@@ -305,43 +318,77 @@ export default function App() {
             {tab === "overview" && (
               <>
                 <section className="hero">
-                  <p className="eyebrow">Sarvam AI · Open Initiative · Zero Synthetic Noise</p>
-                  <h1 className="hero-title">
-                    Find the voice calls that <em>quietly</em> broke.
-                  </h1>
-                  <p className="hero-lead">
-                    VaaniEval pairs Fourier acoustic analysis with beyond-WER grading on real Hindi, Marathi, and
-                    Hinglish calls—surfacing the exact failure bucket and testing the fix before you ship.
-                  </p>
-                  <div className="hero-actions">
-                    <button
-                      className="btn primary"
-                      onClick={() => {
-                        setFilter("LISTEN");
-                        setTab("calls");
-                      }}
+                  <PaperDotGrid gap={30} radius={1.05} proximity={135} />
+                  <div className="hero-inner">
+                    <p className="eyebrow">
+                      <ScrambleText text="Sarvam AI · Open Initiative · Zero Synthetic Noise" />
+                    </p>
+                    <BlurText
+                      text="Find the voice calls that quietly broke."
+                      accentWord="quietly"
+                      className="hero-title"
+                      delayMs={32}
+                    />
+                    <motion.p
+                      className="hero-lead"
+                      initial={{ opacity: 0.3, y: 6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 0.32, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}
                     >
-                      Inspect failing calls <ArrowRight size={15} />
-                    </button>
-                    <button className="btn" onClick={() => setTab("guardrail")}>
-                      Try live guardrail
-                    </button>
+                      VaaniEval pairs Fourier acoustic analysis with beyond-WER grading on real Hindi, Marathi, and
+                      Hinglish calls—surfacing the exact failure bucket and testing the fix before you ship.
+                    </motion.p>
+                    <motion.div
+                      className="hero-actions"
+                      initial={{ opacity: 0.35, y: 6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 0.3, delay: 0.16, ease: [0.22, 1, 0.36, 1] }}
+                    >
+                      <Magnet padding={40} strength={0.2}>
+                        <FillButton
+                          variant="solid"
+                          onClick={() => {
+                            setFilter("LISTEN");
+                            setTab("calls");
+                          }}
+                        >
+                          Inspect failing calls <ArrowRight size={15} />
+                        </FillButton>
+                      </Magnet>
+                      <FillButton variant="outline" onClick={() => setTab("guardrail")}>
+                        Try live guardrail
+                      </FillButton>
+                    </motion.div>
                   </div>
                 </section>
 
-                {/* Open 4-column hairline metric ledger */}
+                {/* Open 4-column hairline metric ledger with ReactBits CountUp + Aceternity AnimatedTooltip */}
                 <section className="ledger" aria-label="Benchmark summary">
                   <div className="ledger-item">
-                    <div className="ledger-label">Real audio clips</div>
-                    <div className="ledger-val">{run ? run.summary.n : "—"}</div>
+                    <div className="ledger-label">
+                      <AnimatedTooltip
+                        label="Real public speech"
+                        detail="Ungated CC-BY-4.0 audio from indic-diarbench and MUCS-Hinglish. Zero synthetic noise."
+                      >
+                        Real audio clips
+                      </AnimatedTooltip>
+                    </div>
+                    <div className="ledger-val">{run ? <CountUp value={run.summary.n} /> : "—"}</div>
                     <div className="ledger-sub">
                       {run ? `n_eff ${run.summary.n_eff} · ${run.summary.n_groups} speakers` : "Loading"}
                     </div>
                   </div>
                   <div className="ledger-item">
-                    <div className="ledger-label">Hinglish WER reduction</div>
+                    <div className="ledger-label">
+                      <AnimatedTooltip
+                        label="3-Arm controlled ablation"
+                        detail="Isolates mode=codemix alone (-16.3 pp) vs adding 25 Auto-Fix keyterms (-0.2 pp)."
+                      >
+                        Hinglish WER reduction
+                      </AnimatedTooltip>
+                    </div>
                     <div className="ledger-val accent">
-                      {threeArm ? `${(threeArm.delta_total_fair_wer * 100).toFixed(1)} pp` : "—"}
+                      {threeArm ? <CountUp value={threeArm.delta_total_fair_wer * 100} decimals={1} suffix=" pp" /> : "—"}
                     </div>
                     <div className="ledger-sub">
                       {threeArm
@@ -350,225 +397,268 @@ export default function App() {
                     </div>
                   </div>
                   <div className="ledger-item">
-                    <div className="ledger-label">Scorer calibration AUC</div>
-                    <div className="ledger-val">{cal ? cal.auc_vaanieval.toFixed(3) : "—"}</div>
+                    <div className="ledger-label">
+                      <AnimatedTooltip
+                        label="Meta-calibration suite"
+                        detail="42 labeled traps spanning valid Hinglish, negation, units, and prosody flips."
+                      >
+                        Scorer calibration AUC
+                      </AnimatedTooltip>
+                    </div>
+                    <div className="ledger-val">
+                      {cal ? <CountUp value={cal.auc_vaanieval} decimals={3} /> : "—"}
+                    </div>
                     <div className="ledger-sub">
                       {cal ? `vs ${cal.auc_vanilla_wer.toFixed(3)} vanilla WER` : "42 traps"}
                     </div>
                   </div>
                   <div className="ledger-item">
-                    <div className="ledger-label">Guardrail CPU latency</div>
-                    <div className="ledger-val">{bench ? `${bench.p50_ms.toFixed(1)} ms` : "—"}</div>
+                    <div className="ledger-label">
+                      <AnimatedTooltip
+                        label="Zero-LLM CPU pre-check"
+                        detail="Runs alongside saaras:v4 STT (~265 ms p50) so net added latency is ~0 ms."
+                      >
+                        Guardrail CPU latency
+                      </AnimatedTooltip>
+                    </div>
+                    <div className="ledger-val">
+                      {bench ? <CountUp value={bench.p50_ms} decimals={1} suffix=" ms" /> : "—"}
+                    </div>
                     <div className="ledger-sub">
                       {bench ? `p95 ${bench.p95_ms.toFixed(1)} ms · parallel` : "Local CPU"}
                     </div>
                   </div>
                 </section>
 
-                {/* Featured Evidence: Real 3-Arm Ablation */}
-                {heroEx && threeArm && (
-                  <section className="section">
-                    <div className="section-head">
-                      <div>
-                        <p className="eyebrow" style={{ marginBottom: 6 }}>
-                          Verified ablation · MUCS-Hinglish (n=28)
-                        </p>
-                        <h2 className="section-title">What actually fixed Hinglish accuracy</h2>
-                      </div>
-                      <button className="btn ghost" onClick={() => setTab("autofix")}>
-                        Full 3-arm table <ArrowRight size={14} />
-                      </button>
-                    </div>
-
-                    <div className="split-evidence">
-                      <div>
-                        <p className="quote-ref">&ldquo;{heroEx.ref}&rdquo;</p>
-                        <div className="diff-rows">
-                          <div className="diff-row bad">
-                            <span className="diff-arm">Arm A</span>
-                            <span>{heroEx.arm_a_text}</span>
-                            <span className="diff-wer">{(heroEx.arm_a_wer * 100).toFixed(0)}%</span>
+                {/* Aceternity TracingBeam wrapping the calm editorial narrative */}
+                <TracingBeam>
+                  {/* Featured Evidence: Draggable Aceternity Compare + Custom WaveformPlayer */}
+                  {heroEx && threeArm && (
+                    <Reveal>
+                      <section className="section">
+                        <div className="section-head">
+                          <div>
+                            <p className="eyebrow" style={{ marginBottom: 6 }}>
+                              Verified ablation · MUCS-Hinglish (n=28)
+                            </p>
+                            <h2 className="section-title">What actually fixed Hinglish accuracy</h2>
                           </div>
-                          <div className="diff-row win">
-                            <span className="diff-arm">Arm C</span>
-                            <span>{heroEx.arm_c_text}</span>
-                            <span className="diff-wer">{(heroEx.arm_c_wer * 100).toFixed(0)}%</span>
-                          </div>
+                          <button className="btn ghost" onClick={() => setTab("autofix")}>
+                            Full 3-arm table <ArrowRight size={14} />
+                          </button>
                         </div>
-                        {heroEx.has_audio && <audio controls src={heroEx.audio_file} preload="metadata" />}
-                      </div>
 
-                      <div>
-                        <div className="bar-list">
-                          {threeArm.arms.map((arm, idx) => (
-                            <div key={arm.key}>
-                              <div className="bar-head">
-                                <span>{arm.label}</span>
-                                <span className="mono">
-                                  {(arm.fair_wer * 100).toFixed(1)}% · {arm.lat_p50_ms.toFixed(0)} ms
-                                </span>
-                              </div>
-                              <div className="bar-track">
-                                <div
-                                  className={`bar-fill ${idx === 0 ? "muted" : idx === 1 ? "" : "accent"}`}
-                                  style={{ width: `${Math.min(100, arm.fair_wer * 125)}%` }}
-                                />
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                        <p className="bar-note">
-                          Switching <span className="mono">mode=codemix</span> alone drove{" "}
-                          <strong>98.6%</strong> of the total improvement (
-                          <span className="mono">{(threeArm.delta_mode_only_fair_wer * 100).toFixed(1)} pp</span>).
-                          Adding 25 keyterms shifted WER by only{" "}
-                          <span className="mono">{(threeArm.delta_keyterms_only_fair_wer * 100).toFixed(2)} pp</span>{" "}
-                          (McNemar <span className="mono">p=1.0</span>, inconclusive).
-                        </p>
-                      </div>
-                    </div>
-                  </section>
-                )}
-
-                {/* Listen First — Law of Closure horizontal strip */}
-                {queueClips.length > 0 && (
-                  <section className="section">
-                    <div className="section-head">
-                      <div>
-                        <h2 className="section-title">Listen first</h2>
-                        <p className="section-desc">
-                          Highest-priority failures across {results.length} real turns. Select any card to open its
-                          audio, spectrogram, and pitch trace.
-                        </p>
-                      </div>
-                      <button
-                        className="btn ghost"
-                        onClick={() => {
-                          setFilter("LISTEN");
-                          setTab("calls");
-                        }}
-                      >
-                        Open queue <ArrowRight size={14} />
-                      </button>
-                    </div>
-
-                    <div className="closure-strip">
-                      {queueClips.map((r) => (
-                        <button
-                          key={r.clip.id}
-                          className="closure-card"
-                          onClick={() => {
-                            setSelectedId(r.clip.id);
-                            setTab("calls");
-                          }}
-                        >
-                          <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
-                            <span className={`tag ${bucketTone(r.failure_bucket)}`}>
-                              {bucketLabel(r.failure_bucket)}
-                            </span>
-                            <span className="mono" style={{ fontSize: 11, color: "#847f75" }}>
-                              {r.spectral ? `${r.spectral.snr_est_db.toFixed(0)} dB` : ""}
-                            </span>
+                        <div className="split-evidence">
+                          <div>
+                            <TranscriptCompare
+                              refText={heroEx.ref}
+                              armALabel="Arm A"
+                              armAText={heroEx.arm_a_text}
+                              armAWer={heroEx.arm_a_wer}
+                              armBLabel="Arm B"
+                              armBText={heroEx.arm_b_text}
+                              armBWer={heroEx.arm_b_wer}
+                              armCLabel="Arm C"
+                              armCText={heroEx.arm_c_text}
+                              armCWer={heroEx.arm_c_wer}
+                            />
+                            {heroEx.has_audio && (
+                              <WaveformPlayer
+                                src={heroEx.audio_file}
+                                barCount={54}
+                                label="Play MUCS-Hinglish ablation clip"
+                              />
+                            )}
                           </div>
-                          <div className="closure-quote">
-                            &ldquo;{cleanText(r.clip.reference_text).slice(0, 62)}&rdquo;
-                          </div>
-                          <div className="mono" style={{ fontSize: 10.5, color: "#847f75" }}>
-                            {r.clip.id} · triage {r.triage_score.toFixed(2)}
-                          </div>
-                        </button>
-                      ))}
-                    </div>
-                  </section>
-                )}
 
-                {/* Two Calm Editorial Analyses */}
-                <section className="section">
-                  <div className="split-2">
-                    <div>
-                      <h2 className="section-title" style={{ marginBottom: 6 }}>
-                        Scorer calibration
-                      </h2>
-                      <p className="section-desc" style={{ marginBottom: 18 }}>
-                        {cal?.n_controls ?? 42} labeled traps spanning valid Hinglish, negation, units, and prosody
-                        flips. Cohen&rsquo;s &kappa; ={" "}
-                        <span className="mono">{cal ? cal.kappa_vaanieval.toFixed(3) : "—"}</span> vs{" "}
-                        <span className="mono">{cal ? cal.kappa_vanilla_wer.toFixed(3) : "—"}</span> for vanilla WER.
-                      </p>
-                      {cal && (
-                        <RocChart
-                          vanilla={cal.roc_vanilla}
-                          vaanieval={cal.roc_vaanieval}
-                          aucVanilla={cal.auc_vanilla_wer}
-                          aucVaani={cal.auc_vaanieval}
-                        />
-                      )}
-                    </div>
-
-                    <div>
-                      <h2 className="section-title" style={{ marginBottom: 6 }}>
-                        Prosody &amp; honest limits
-                      </h2>
-                      <p className="section-desc" style={{ marginBottom: 18 }}>
-                        Balanced &lsquo;?&rsquo; vs &lsquo;.&rsquo; turns (24 Hindi, 24 Marathi questions, 56
-                        statements). No language shortcut or clean-audio hype.
-                      </p>
-                      {paModels && (
-                        <div className="bar-list">
-                          {[
-                            paModels.text_only,
-                            paModels.fusion,
-                            paModels.fourier_f0_only,
-                            paModels.language_shortcut_audit,
-                          ].map((m, idx) => (
-                            <div key={m.name}>
-                              <div className="bar-head">
-                                <span>{m.name}</span>
-                                <span className="mono">AUC {m.auc.toFixed(3)}</span>
-                              </div>
-                              <div className="bar-track">
-                                <div
-                                  className={`bar-fill ${idx === 0 ? "ok" : idx === 3 ? "muted" : ""}`}
-                                  style={{ width: `${Math.max(4, m.auc * 100)}%` }}
-                                />
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                      <p className="bar-note">
-                        <strong style={{ color: "#161513" }}>Reported honestly:</strong> Near-field audio averages{" "}
-                        <span className="mono">
-                          {run?.summary.acoustic_summary.median_snr_db?.toFixed(1) ?? "26.5"} dB
-                        </span>{" "}
-                        SNR, so acoustic LR alone scores{" "}
-                        <span className="mono">{card?.metrics.fourier_lr.auc.toFixed(3) ?? "0.448"}</span>.
-                        Meanwhile, <span className="mono">saaras:v4</span> produced{" "}
-                        <strong>{prosodyFlipClips.length} real prosody flips</strong> and{" "}
-                        <span className="mono">sarvam-105b</span> (
-                        {judgeStab ? `${(judgeStab.flip_rate * 100).toFixed(0)}%` : "0%"} flip rate) still missed{" "}
-                        <em>&ldquo;refund approved?&rdquo;</em> vs <em>&ldquo;.&rdquo;</em>
-                      </p>
-
-                      {Object.keys(buckets).length > 0 && (
-                        <div style={{ marginTop: 22, paddingTop: 16, borderTop: "1px solid var(--line)" }}>
-                          <div className="mono" style={{ fontSize: 10.5, color: "#847f75", marginBottom: 10 }}>
-                            TRIAGE BREAKDOWN ({run?.summary.n ?? 0} CLIPS)
-                          </div>
-                          <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-                            {Object.entries(buckets)
-                              .sort((a, b) => b[1] - a[1])
-                              .map(([k, v]) => (
-                                <span className={`tag ${bucketTone(k)}`} key={k}>
-                                  {bucketLabel(k)} · {v}
-                                </span>
+                          <div>
+                            <div className="bar-list">
+                              {threeArm.arms.map((arm, idx) => (
+                                <div key={arm.key}>
+                                  <div className="bar-head">
+                                    <span>{arm.label}</span>
+                                    <span className="mono">
+                                      {(arm.fair_wer * 100).toFixed(1)}% · {arm.lat_p50_ms.toFixed(0)} ms
+                                    </span>
+                                  </div>
+                                  <div className="bar-track">
+                                    <motion.div
+                                      className={`bar-fill ${idx === 0 ? "muted" : idx === 1 ? "" : "accent"}`}
+                                      initial={{ width: 0 }}
+                                      whileInView={{ width: `${Math.min(100, arm.fair_wer * 125)}%` }}
+                                      viewport={{ once: true, amount: "some" }}
+                                      transition={{ duration: 0.7, delay: idx * 0.08, ease: [0.22, 1, 0.36, 1] }}
+                                    />
+                                  </div>
+                                </div>
                               ))}
+                            </div>
+                            <p className="bar-note">
+                              Switching <span className="mono">mode=codemix</span> alone drove{" "}
+                              <strong>98.6%</strong> of the total improvement (
+                              <span className="mono">{(threeArm.delta_mode_only_fair_wer * 100).toFixed(1)} pp</span>).
+                              Adding 25 keyterms shifted WER by only{" "}
+                              <span className="mono">{(threeArm.delta_keyterms_only_fair_wer * 100).toFixed(2)} pp</span>{" "}
+                              (McNemar <span className="mono">p=1.0</span>, inconclusive).
+                            </p>
                           </div>
                         </div>
-                      )}
-                    </div>
-                  </div>
-                </section>
+                      </section>
+                    </Reveal>
+                  )}
+
+                  {/* Listen First — Law of Closure horizontal strip */}
+                  {queueClips.length > 0 && (
+                    <Reveal delay={0.05}>
+                      <section className="section">
+                        <div className="section-head">
+                          <div>
+                            <h2 className="section-title">Listen first</h2>
+                            <p className="section-desc">
+                              Highest-priority failures across {results.length} real turns. Select any card to open its
+                              audio, spectrogram, and pitch trace.
+                            </p>
+                          </div>
+                          <button
+                            className="btn ghost"
+                            onClick={() => {
+                              setFilter("LISTEN");
+                              setTab("calls");
+                            }}
+                          >
+                            Open queue <ArrowRight size={14} />
+                          </button>
+                        </div>
+
+                        <div className="closure-strip">
+                          {queueClips.map((r, idx) => (
+                            <motion.button
+                              key={r.clip.id}
+                              className="closure-card"
+                              initial={{ opacity: 0, y: 10 }}
+                              whileInView={{ opacity: 1, y: 0 }}
+                              viewport={{ once: true, amount: "some" }}
+                              transition={{ duration: 0.35, delay: Math.min(idx * 0.04, 0.24) }}
+                              whileHover={{ y: -2 }}
+                              onClick={() => {
+                                setSelectedId(r.clip.id);
+                                setTab("calls");
+                              }}
+                            >
+                              <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
+                                <span className={`tag ${bucketTone(r.failure_bucket)}`}>
+                                  {bucketLabel(r.failure_bucket)}
+                                </span>
+                                <span className="mono" style={{ fontSize: 11, color: "#847f75" }}>
+                                  {r.spectral ? `${r.spectral.snr_est_db.toFixed(0)} dB` : ""}
+                                </span>
+                              </div>
+                              <div className="closure-quote">
+                                &ldquo;{cleanText(r.clip.reference_text).slice(0, 62)}&rdquo;
+                              </div>
+                              <div className="mono" style={{ fontSize: 10.5, color: "#847f75" }}>
+                                {r.clip.id} · triage {r.triage_score.toFixed(2)}
+                              </div>
+                            </motion.button>
+                          ))}
+                        </div>
+                      </section>
+                    </Reveal>
+                  )}
+
+                  {/* Two Calm Editorial Analyses */}
+                  <Reveal delay={0.05}>
+                    <section className="section">
+                      <div className="split-2">
+                        <div>
+                          <h2 className="section-title" style={{ marginBottom: 6 }}>
+                            Scorer calibration
+                          </h2>
+                          <p className="section-desc" style={{ marginBottom: 18 }}>
+                            {cal?.n_controls ?? 42} labeled traps spanning valid Hinglish, negation, units, and prosody
+                            flips. Cohen&rsquo;s &kappa; ={" "}
+                            <span className="mono">{cal ? cal.kappa_vaanieval.toFixed(3) : "—"}</span> vs{" "}
+                            <span className="mono">{cal ? cal.kappa_vanilla_wer.toFixed(3) : "—"}</span> for vanilla WER.
+                          </p>
+                          {cal && (
+                            <RocChart
+                              vanilla={cal.roc_vanilla}
+                              vaanieval={cal.roc_vaanieval}
+                              aucVanilla={cal.auc_vanilla_wer}
+                              aucVaani={cal.auc_vaanieval}
+                            />
+                          )}
+                        </div>
+
+                        <div>
+                          <h2 className="section-title" style={{ marginBottom: 6 }}>
+                            Prosody &amp; honest limits
+                          </h2>
+                          <p className="section-desc" style={{ marginBottom: 18 }}>
+                            Balanced &lsquo;?&rsquo; vs &lsquo;.&rsquo; turns (24 Hindi, 24 Marathi questions, 56
+                            statements). No language shortcut or clean-audio hype.
+                          </p>
+                          {paModels && (
+                            <div className="bar-list">
+                              {[
+                                paModels.text_only,
+                                paModels.fusion,
+                                paModels.fourier_f0_only,
+                                paModels.language_shortcut_audit,
+                              ].map((m, idx) => (
+                                <div key={m.name}>
+                                  <div className="bar-head">
+                                    <span>{m.name}</span>
+                                    <span className="mono">AUC {m.auc.toFixed(3)}</span>
+                                  </div>
+                                  <div className="bar-track">
+                                    <motion.div
+                                      className={`bar-fill ${idx === 0 ? "ok" : idx === 3 ? "muted" : ""}`}
+                                      initial={{ width: 0 }}
+                                      whileInView={{ width: `${Math.max(4, m.auc * 100)}%` }}
+                                      viewport={{ once: true, amount: "some" }}
+                                      transition={{ duration: 0.65, delay: idx * 0.06, ease: [0.22, 1, 0.36, 1] }}
+                                    />
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                          <p className="bar-note">
+                            <strong style={{ color: "#161513" }}>Reported honestly:</strong> Near-field audio averages{" "}
+                            <span className="mono">
+                              {run?.summary.acoustic_summary.median_snr_db?.toFixed(1) ?? "26.5"} dB
+                            </span>{" "}
+                            SNR, so acoustic LR alone scores{" "}
+                            <span className="mono">{card?.metrics.fourier_lr.auc.toFixed(3) ?? "0.448"}</span>.
+                            Meanwhile, <span className="mono">saaras:v4</span> produced{" "}
+                            <strong>{prosodyFlipClips.length} real prosody flips</strong> and{" "}
+                            <span className="mono">sarvam-105b</span> (
+                            {judgeStab ? `${(judgeStab.flip_rate * 100).toFixed(0)}%` : "0%"} flip rate) still missed{" "}
+                            <em>&ldquo;refund approved?&rdquo;</em> vs <em>&ldquo;.&rdquo;</em>
+                          </p>
+
+                          {Object.keys(buckets).length > 0 && (
+                            <div style={{ marginTop: 22, paddingTop: 16, borderTop: "1px solid var(--line)" }}>
+                              <div className="mono" style={{ fontSize: 10.5, color: "#847f75", marginBottom: 10 }}>
+                                TRIAGE BREAKDOWN ({run?.summary.n ?? 0} CLIPS)
+                              </div>
+                              <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                                {Object.entries(buckets)
+                                  .sort((a, b) => b[1] - a[1])
+                                  .map(([k, v]) => (
+                                    <span className={`tag ${bucketTone(k)}`} key={k}>
+                                      {bucketLabel(k)} · {v}
+                                    </span>
+                                  ))}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </section>
+                  </Reveal>
+                </TracingBeam>
 
                 {/* Honest Zeigarnik progress line */}
                 <div className="progress-line">
@@ -579,7 +669,12 @@ export default function App() {
                   </span>
                   <div className="progress-meter">
                     <div className="progress-track">
-                      <div className="progress-fill" style={{ width: `${(checksDone / 5) * 100}%` }} />
+                      <motion.div
+                        className="progress-fill"
+                        initial={{ width: 0 }}
+                        animate={{ width: `${(checksDone / 5) * 100}%` }}
+                        transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
+                      />
                     </div>
                     <span className="mono" style={{ fontSize: 11 }}>
                       {checksDone}/5
@@ -681,7 +776,13 @@ export default function App() {
                     </div>
 
                     {selected && (
-                      <div className="paper-panel inspector-pane">
+                      <motion.div
+                        key={selected.clip.id}
+                        initial={{ opacity: 0, y: 6 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ duration: 0.22 }}
+                        className="paper-panel inspector-pane"
+                      >
                         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
                           <span className="mono" style={{ fontSize: 11.5, color: "#5e5a52" }}>
                             {selected.clip.id}
@@ -709,7 +810,13 @@ export default function App() {
                         </div>
 
                         {selected.audio_public_url && (
-                          <audio controls key={selected.clip.id} src={selected.audio_public_url} preload="metadata" />
+                          <WaveformPlayer
+                            key={selected.clip.id}
+                            src={selected.audio_public_url}
+                            barCount={40}
+                            compact
+                            label={`Play ${selected.clip.id}`}
+                          />
                         )}
 
                         {selected.spectrogram_file && (
@@ -757,7 +864,7 @@ export default function App() {
                             <strong>Recommended fix:</strong> {selected.recommended_fix}
                           </div>
                         </div>
-                      </div>
+                      </motion.div>
                     )}
                   </div>
                 )}
@@ -999,7 +1106,12 @@ export default function App() {
                               <div style={{ fontSize: 13, color: "#161513", marginBottom: 4 }}>
                                 &ldquo;{item.text}&rdquo;
                               </div>
-                              <audio controls src={item.audio_url} preload="metadata" />
+                              <WaveformPlayer
+                                src={item.audio_url}
+                                barCount={38}
+                                compact
+                                label={`Play ${item.slug}`}
+                              />
                             </div>
                           ))}
                         </div>
@@ -1071,15 +1183,19 @@ export default function App() {
                             </option>
                           ))}
                       </select>
-                      <button className="btn primary sm" onClick={() => testBundledClip(demoSampleId)}>
+                      <FillButton variant="solid" className="btn sm" onClick={() => testBundledClip(demoSampleId)}>
                         Test clip
-                      </button>
+                      </FillButton>
                     </div>
 
                     {liveErr && <div className="notice">{liveErr}</div>}
 
                     {liveResult && (
-                      <div style={{ marginTop: 18, paddingTop: 14, borderTop: "1px solid var(--line)" }}>
+                      <motion.div
+                        initial={{ opacity: 0, y: 6 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        style={{ marginTop: 18, paddingTop: 14, borderTop: "1px solid var(--line)" }}
+                      >
                         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
                           <span className={`tag ${actionTone(liveResult.decision.action)}`}>
                             {liveResult.decision.action}
@@ -1101,8 +1217,10 @@ export default function App() {
                             Suggested reply: &ldquo;{liveResult.decision.suggested_reply}&rdquo;
                           </div>
                         )}
-                        {liveResult.audio_url && <audio controls src={liveResult.audio_url} preload="metadata" />}
-                      </div>
+                        {liveResult.audio_url && (
+                          <WaveformPlayer src={liveResult.audio_url} barCount={36} compact />
+                        )}
+                      </motion.div>
                     )}
                   </div>
                 </div>
