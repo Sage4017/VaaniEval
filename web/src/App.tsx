@@ -1,21 +1,43 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
 import { ArrowRight, Check, Copy, Mic, SearchX, Square, Upload } from "lucide-react";
-import { F0ContourChart, PsdMiniChart, RocChart } from "./components/Charts";
-import { ActionableEmptyState, UnderlineTabs } from "./components/MotionPrimitives";
-import { VaaniLogo } from "./components/VaaniLogo";
-import { WaveformPlayer } from "./components/WaveformPlayer";
-import { BlurText } from "./components/reactbits/BlurText";
-import { CountUp } from "./components/reactbits/CountUp";
-import { Magnet } from "./components/reactbits/Magnet";
-import { PaperDotGrid } from "./components/reactbits/DotGrid";
-import { TranscriptCompare } from "./components/aceternity/Compare";
-import { TracingBeam } from "./components/aceternity/TracingBeam";
-import { AnimatedTooltip } from "./components/aceternity/AnimatedTooltip";
-import { FillButton } from "./components/paceui/FillButton";
-import { ScrollProgress } from "./components/paceui/ScrollProgress";
-import { Reveal } from "./components/paceui/Reveal";
-import { ScrambleText } from "./components/paceui/ScrambleText";
+import { toast } from "sonner";
+import BlurText from "@/components/BlurText";
+import { VaaniLogo } from "@/components/VaaniLogo";
+import { WaveformPlayer } from "@/components/WaveformPlayer";
+import {
+  F0ContourChart,
+  ProsodyBarChart,
+  PsdMiniChart,
+  RocChart,
+  ThreeArmChart,
+} from "@/components/EvalCharts";
+import {
+  Tabs,
+  TabsList,
+  TabsTrigger,
+  TabsContent,
+} from "@/components/animate-ui/components/radix/tabs";
+import { Switch } from "@/components/animate-ui/components/radix/switch";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { NumberTicker } from "@/components/ui/number-ticker";
+import { Separator } from "@/components/ui/separator";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Slider } from "@/components/ui/slider";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { TextScramble } from "@/components/ui/text-scramble";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { TracingBeam } from "@/components/ui/tracing-beam";
+import { cn } from "@/lib/utils";
 import type {
   CalibrationReport,
   EvalResult,
@@ -30,22 +52,30 @@ import type {
 
 type TabKey = "overview" | "calls" | "autofix" | "guardrail";
 
-function bucketTone(bucket: string): string {
-  if (bucket === "PASS" || bucket === "HARMLESS_DRIFT") return "ok";
-  if (bucket === "PROSODY_FLIP") return "info";
-  if (bucket === "SYSTEM_FAULT") return "bad";
-  return "warn";
+function bucketBadgeClass(bucket: string): string {
+  if (bucket === "PASS" || bucket === "HARMLESS_DRIFT")
+    return "bg-forest-soft text-forest border-forest/15";
+  if (bucket === "PROSODY_FLIP")
+    return "bg-indigo-soft text-indigo border-indigo/15";
+  if (bucket === "SYSTEM_FAULT")
+    return "bg-brick-soft text-brick border-brick/15";
+  return "bg-ochre-soft text-ochre border-ochre/15";
 }
 
-function actionTone(action: string): string {
-  if (action === "PROCEED") return "ok";
-  if (action === "CONFIRM") return "warn";
-  if (action === "RETRY" || action === "ESCALATE") return "bad";
+function actionBadgeClass(action: string): string {
+  if (action === "PROCEED") return "bg-forest-soft text-forest border-forest/15";
+  if (action === "CONFIRM") return "bg-ochre-soft text-ochre border-ochre/15";
+  if (action === "RETRY" || action === "ESCALATE") return "bg-brick-soft text-brick border-brick/15";
   return "";
 }
 
-function bucketLabel(bucket: string): string {
-  return bucket.replace("_FAIL", "").replace("LINGUISTIC_DOMAIN", "LINGUISTIC").replace("_", " ");
+function bucketText(bucket: string): string {
+  if (bucket === "LINGUISTIC_DOMAIN_FAIL") return "Linguistic";
+  if (bucket === "ACOUSTIC_FAIL") return "Acoustic";
+  if (bucket === "PROSODY_FLIP") return "Prosody flip";
+  if (bucket === "HARMLESS_DRIFT") return "Harmless drift";
+  if (bucket === "SYSTEM_FAULT") return "System fault";
+  return "Pass";
 }
 
 function cleanText(text: string): string {
@@ -76,6 +106,7 @@ export default function App() {
 
   const [filter, setFilter] = useState("ALL");
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [includeKeyterms, setIncludeKeyterms] = useState(true);
   const [costFn, setCostFn] = useState(5);
   const [copied, setCopied] = useState<string | null>(null);
 
@@ -83,7 +114,17 @@ export default function App() {
   const [liveText, setLiveText] = useState("refund approved");
   const [livePrev, setLivePrev] = useState("Your Rs 500 refund was processed yesterday.");
   const [liveLang, setLiveLang] = useState("hi-IN");
-  const [liveResult, setLiveResult] = useState<any>(null);
+  const [liveResult, setLiveResult] = useState<{
+    decision: {
+      action: string;
+      risk_score: number;
+      latency_ms: number;
+      reasons: string[];
+      suggested_reply?: string;
+    };
+    audio_url?: string | null;
+    clip_ref?: string;
+  } | null>(null);
   const [liveBusy, setLiveBusy] = useState(false);
   const [liveErr, setLiveErr] = useState("");
   const [recording, setRecording] = useState(false);
@@ -173,9 +214,10 @@ export default function App() {
     return { fastPct, escalatePct: 100 - fastPct, estSavingsPct: ((1.45 - estCost) / 1.45) * 100 };
   }, [results, tau]);
 
-  const copyText = (key: string, value: string) => {
+  const copyText = (key: string, label: string, value: string) => {
     navigator.clipboard.writeText(value);
     setCopied(key);
+    toast.success(`Copied ${label}`);
     setTimeout(() => setCopied(null), 1500);
   };
 
@@ -197,8 +239,8 @@ export default function App() {
       const resp = await fetch("/api/predict", { method: "POST", body: fd });
       if (!resp.ok) throw new Error(await resp.text());
       setLiveResult(await resp.json());
-    } catch (e: any) {
-      setLiveErr(String(e?.message ?? e));
+    } catch (e: unknown) {
+      setLiveErr(String(e instanceof Error ? e.message : e));
     } finally {
       setLiveBusy(false);
     }
@@ -230,8 +272,8 @@ export default function App() {
       };
       mr.start();
       setRecording(true);
-    } catch (e: any) {
-      setLiveErr(`Mic error: ${e?.message ?? e}`);
+    } catch (e: unknown) {
+      setLiveErr(`Mic error: ${e instanceof Error ? e.message : String(e)}`);
     }
   }
 
@@ -257,7 +299,6 @@ export default function App() {
       decision: {
         action,
         risk_score: prob,
-        risk_threshold: tau,
         latency_ms: bench?.p50_ms ?? 21.1,
         reasons: r.reasons,
         suggested_reply: reply,
@@ -277,967 +318,1003 @@ export default function App() {
     false,
   ].filter(Boolean).length;
 
+  const activeComparedText = includeKeyterms ? heroEx?.arm_c_text : heroEx?.arm_b_text;
+  const activeComparedWer = includeKeyterms ? heroEx?.arm_c_wer : heroEx?.arm_b_wer;
+
   return (
-    <div className="shell">
-      <header className="topbar">
-        <ScrollProgress />
-        <div className="topbar-inner">
-          <button className="brand" onClick={() => setTab("overview")} aria-label="VaaniEval home">
-            <VaaniLogo size={26} />
-            <span className="brand-word">VaaniEval</span>
+    <Tabs value={tab} onValueChange={(v) => setTab(v as TabKey)} className="min-h-screen gap-0">
+      {/* Calm sticky header using real @animate-ui Radix Tabs */}
+      <header className="sticky top-0 z-40 border-b border-rule bg-paper/92 backdrop-blur-md">
+        <div className="mx-auto flex h-auto max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-2.5 sm:h-16 sm:flex-nowrap sm:px-7 sm:py-0">
+          <button
+            type="button"
+            onClick={() => setTab("overview")}
+            className="flex shrink-0 items-center gap-2.5 text-ink"
+            aria-label="VaaniEval home"
+          >
+            <VaaniLogo size={25} />
+            <span className="font-display text-xl font-medium tracking-tight">VaaniEval</span>
           </button>
 
-          <UnderlineTabs<TabKey>
-            active={tab}
-            onChange={setTab}
-            items={[
-              { key: "overview", label: "Overview" },
-              { key: "calls", label: "Calls", count: results.length || undefined },
-              { key: "autofix", label: "Auto-Fix" },
-              { key: "guardrail", label: "Guardrail" },
-            ]}
-          />
+          <TabsList className="order-3 w-full bg-stone/80 p-1 sm:order-none sm:w-auto">
+            <TabsTrigger value="overview" className="px-3 text-[13px] data-[state=active]:text-ink">
+              Overview
+            </TabsTrigger>
+            <TabsTrigger value="calls" className="px-3 text-[13px] data-[state=active]:text-ink">
+              Calls
+              {results.length > 0 && (
+                <span className="ml-0.5 font-mono text-[10px] text-ink-faint">{results.length}</span>
+              )}
+            </TabsTrigger>
+            <TabsTrigger value="autofix" className="px-3 text-[13px] data-[state=active]:text-ink">
+              Auto-Fix
+            </TabsTrigger>
+            <TabsTrigger value="guardrail" className="px-3 text-[13px] data-[state=active]:text-ink">
+              Guardrail
+            </TabsTrigger>
+          </TabsList>
 
-          <span className="status-note">
-            <span className="status-dot" />
-            <ScrambleText text={liveMode ? "Live local" : "CC-BY-4.0 run"} />
+          <span className="hidden items-center gap-2 font-mono text-[11px] text-ink-soft md:inline-flex">
+            <span className="size-1.5 rounded-full bg-forest" />
+            <TextScramble className="font-mono text-[11px]">
+              {liveMode ? "Live local" : "CC-BY-4.0 run"}
+            </TextScramble>
           </span>
         </div>
       </header>
 
-      <main className="container">
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={tab}
-            initial={{ opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -4 }}
-            transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-          >
-            {/* ===================== TAB 1: OVERVIEW ===================== */}
-            {tab === "overview" && (
-              <>
-                <section className="hero">
-                  <PaperDotGrid gap={30} radius={1.05} proximity={135} />
-                  <div className="hero-inner">
-                    <p className="eyebrow">
-                      <ScrambleText text="Sarvam AI · Open Initiative · Zero Synthetic Noise" />
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-16 sm:px-7">
+        {/* ================= OVERVIEW ================= */}
+        <TabsContent value="overview" className="mt-0">
+          {/* Open editorial hero with real ReactBits BlurText */}
+          <section className="py-12 sm:py-16">
+            <p className="mb-3 font-mono text-[11.5px] text-ink-faint">
+              Sarvam AI · Open Initiative · Zero synthetic noise
+            </p>
+            <BlurText
+              text="Find the voice calls that quietly broke."
+              animateBy="words"
+              direction="bottom"
+              delay={25}
+              stepDuration={0.22}
+              blur={3}
+              distance={14}
+              trigger="load"
+              className="max-w-[16ch] font-display text-[2.45rem] leading-[1.08] font-normal tracking-tight text-ink sm:text-[3.55rem]"
+            />
+            <p className="mt-5 max-w-[58ch] text-[16px] leading-relaxed text-ink-soft">
+              VaaniEval pairs Fourier acoustic analysis with beyond-WER grading on real Hindi, Marathi, and
+              Hinglish calls—surfacing the exact failure bucket and testing the fix before you ship.
+            </p>
+            <div className="mt-7 flex flex-wrap items-center gap-3">
+              <Button
+                size="lg"
+                className="bg-ink text-paper hover:bg-terracotta"
+                onClick={() => {
+                  setFilter("LISTEN");
+                  setTab("calls");
+                }}
+              >
+                Inspect failing calls <ArrowRight className="ml-1 size-4" />
+              </Button>
+              <Button
+                size="lg"
+                variant="outline"
+                className="border-rule-strong bg-sheet text-ink hover:bg-stone"
+                onClick={() => setTab("guardrail")}
+              >
+                Try live guardrail
+              </Button>
+            </div>
+          </section>
+
+          <Separator className="bg-rule" />
+
+          {/* 4-column metric ledger using real @magicui NumberTicker + @shadcn Tooltip */}
+          <section className="grid grid-cols-2 sm:grid-cols-4 sm:divide-x sm:divide-rule">
+            <div className="border-b border-rule py-6 pr-4 sm:border-b-0 sm:pr-6">
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <button type="button" className="border-b border-dotted border-rule-strong text-xs text-ink-soft">
+                    Real audio clips
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent>Ungated CC-BY-4.0 speech from indic-diarbench and MUCS-Hinglish.</TooltipContent>
+              </Tooltip>
+              <div className="mt-1.5 font-display text-[32px] leading-none font-medium text-ink">
+                {run ? <NumberTicker value={run.summary.n} className="text-ink" /> : <Skeleton className="h-8 w-16" />}
+              </div>
+              <div className="mt-2 font-mono text-[11px] text-ink-faint">
+                {run ? `n_eff ${run.summary.n_eff} · ${run.summary.n_groups} speakers` : "Loading"}
+              </div>
+            </div>
+
+            <div className="border-b border-l border-rule py-6 pl-4 sm:border-b-0 sm:border-l-0 sm:px-6">
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <button type="button" className="border-b border-dotted border-rule-strong text-xs text-ink-soft">
+                    Hinglish WER drop
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent>3-arm controlled ablation isolating mode=codemix vs keyterms.</TooltipContent>
+              </Tooltip>
+              <div className="mt-1.5 font-display text-[32px] leading-none font-medium text-terracotta">
+                {threeArm ? (
+                  <>
+                    <NumberTicker
+                      value={threeArm.delta_total_fair_wer * 100}
+                      decimalPlaces={1}
+                      className="text-terracotta"
+                    />{" "}
+                    <span className="text-[24px]">pp</span>
+                  </>
+                ) : (
+                  <Skeleton className="h-8 w-24" />
+                )}
+              </div>
+              <div className="mt-2 font-mono text-[11px] text-ink-faint">
+                {threeArm
+                  ? `${(threeArm.arms[0].fair_wer * 100).toFixed(1)}% → ${(threeArm.arms[2].fair_wer * 100).toFixed(1)}% fair`
+                  : "3-arm ablation"}
+              </div>
+            </div>
+
+            <div className="py-6 pr-4 sm:px-6">
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <button type="button" className="border-b border-dotted border-rule-strong text-xs text-ink-soft">
+                    Scorer calibration AUC
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent>42 labeled traps: valid Hinglish, negation, units, and prosody flips.</TooltipContent>
+              </Tooltip>
+              <div className="mt-1.5 font-display text-[32px] leading-none font-medium text-ink">
+                {cal ? (
+                  <NumberTicker value={cal.auc_vaanieval} decimalPlaces={3} className="text-ink" />
+                ) : (
+                  <Skeleton className="h-8 w-20" />
+                )}
+              </div>
+              <div className="mt-2 font-mono text-[11px] text-ink-faint">
+                {cal ? `vs ${cal.auc_vanilla_wer.toFixed(3)} vanilla WER` : "42 traps"}
+              </div>
+            </div>
+
+            <div className="py-6 pl-4 border-l border-rule sm:border-l-0 sm:pl-6">
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <button type="button" className="border-b border-dotted border-rule-strong text-xs text-ink-soft">
+                    Guardrail CPU latency
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent>Runs on CPU in parallel with saaras:v4 STT (~265 ms p50).</TooltipContent>
+              </Tooltip>
+              <div className="mt-1.5 font-display text-[32px] leading-none font-medium text-ink">
+                {bench ? (
+                  <>
+                    <NumberTicker value={bench.p50_ms} decimalPlaces={1} className="text-ink" />{" "}
+                    <span className="text-[24px]">ms</span>
+                  </>
+                ) : (
+                  <Skeleton className="h-8 w-20" />
+                )}
+              </div>
+              <div className="mt-2 font-mono text-[11px] text-ink-faint">
+                {bench ? `p95 ${bench.p95_ms.toFixed(1)} ms · parallel` : "Local CPU"}
+              </div>
+            </div>
+          </section>
+
+          <Separator className="bg-rule" />
+
+          {/* Aceternity TracingBeam wrapping the calm research narrative */}
+          <TracingBeam className="max-w-none">
+            {/* Section 1: 3-Arm Proof with real @animate-ui Switch + Recharts BarChart + WaveformPlayer */}
+            {heroEx && threeArm && (
+              <section className="py-12">
+                <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+                  <div>
+                    <p className="mb-1 font-mono text-[11px] text-ink-faint">
+                      Verified ablation · MUCS-Hinglish (n=28)
                     </p>
-                    <BlurText
-                      text="Find the voice calls that quietly broke."
-                      accentWord="quietly"
-                      className="hero-title"
-                      delayMs={32}
-                    />
-                    <motion.p
-                      className="hero-lead"
-                      initial={{ opacity: 0.3, y: 6 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ duration: 0.32, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}
-                    >
-                      VaaniEval pairs Fourier acoustic analysis with beyond-WER grading on real Hindi, Marathi, and
-                      Hinglish calls—surfacing the exact failure bucket and testing the fix before you ship.
-                    </motion.p>
-                    <motion.div
-                      className="hero-actions"
-                      initial={{ opacity: 0.35, y: 6 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ duration: 0.3, delay: 0.16, ease: [0.22, 1, 0.36, 1] }}
-                    >
-                      <Magnet padding={40} strength={0.2}>
-                        <FillButton
-                          variant="solid"
-                          onClick={() => {
-                            setFilter("LISTEN");
-                            setTab("calls");
-                          }}
-                        >
-                          Inspect failing calls <ArrowRight size={15} />
-                        </FillButton>
-                      </Magnet>
-                      <FillButton variant="outline" onClick={() => setTab("guardrail")}>
-                        Try live guardrail
-                      </FillButton>
-                    </motion.div>
+                    <h2 className="font-display text-2xl font-normal text-ink sm:text-[26px]">
+                      What actually fixed Hinglish accuracy
+                    </h2>
                   </div>
-                </section>
+                  <Button variant="ghost" size="sm" className="text-ink-soft hover:text-ink" onClick={() => setTab("autofix")}>
+                    Full 3-arm table <ArrowRight className="ml-1 size-3.5" />
+                  </Button>
+                </div>
 
-                {/* Open 4-column hairline metric ledger with ReactBits CountUp + Aceternity AnimatedTooltip */}
-                <section className="ledger" aria-label="Benchmark summary">
-                  <div className="ledger-item">
-                    <div className="ledger-label">
-                      <AnimatedTooltip
-                        label="Real public speech"
-                        detail="Ungated CC-BY-4.0 audio from indic-diarbench and MUCS-Hinglish. Zero synthetic noise."
-                      >
-                        Real audio clips
-                      </AnimatedTooltip>
-                    </div>
-                    <div className="ledger-val">{run ? <CountUp value={run.summary.n} /> : "—"}</div>
-                    <div className="ledger-sub">
-                      {run ? `n_eff ${run.summary.n_eff} · ${run.summary.n_groups} speakers` : "Loading"}
-                    </div>
-                  </div>
-                  <div className="ledger-item">
-                    <div className="ledger-label">
-                      <AnimatedTooltip
-                        label="3-Arm controlled ablation"
-                        detail="Isolates mode=codemix alone (-16.3 pp) vs adding 25 Auto-Fix keyterms (-0.2 pp)."
-                      >
-                        Hinglish WER reduction
-                      </AnimatedTooltip>
-                    </div>
-                    <div className="ledger-val accent">
-                      {threeArm ? <CountUp value={threeArm.delta_total_fair_wer * 100} decimals={1} suffix=" pp" /> : "—"}
-                    </div>
-                    <div className="ledger-sub">
-                      {threeArm
-                        ? `${(threeArm.arms[0].fair_wer * 100).toFixed(1)}% \u2192 ${(threeArm.arms[2].fair_wer * 100).toFixed(1)}% fair`
-                        : "3-arm ablation"}
-                    </div>
-                  </div>
-                  <div className="ledger-item">
-                    <div className="ledger-label">
-                      <AnimatedTooltip
-                        label="Meta-calibration suite"
-                        detail="42 labeled traps spanning valid Hinglish, negation, units, and prosody flips."
-                      >
-                        Scorer calibration AUC
-                      </AnimatedTooltip>
-                    </div>
-                    <div className="ledger-val">
-                      {cal ? <CountUp value={cal.auc_vaanieval} decimals={3} /> : "—"}
-                    </div>
-                    <div className="ledger-sub">
-                      {cal ? `vs ${cal.auc_vanilla_wer.toFixed(3)} vanilla WER` : "42 traps"}
-                    </div>
-                  </div>
-                  <div className="ledger-item">
-                    <div className="ledger-label">
-                      <AnimatedTooltip
-                        label="Zero-LLM CPU pre-check"
-                        detail="Runs alongside saaras:v4 STT (~265 ms p50) so net added latency is ~0 ms."
-                      >
-                        Guardrail CPU latency
-                      </AnimatedTooltip>
-                    </div>
-                    <div className="ledger-val">
-                      {bench ? <CountUp value={bench.p50_ms} decimals={1} suffix=" ms" /> : "—"}
-                    </div>
-                    <div className="ledger-sub">
-                      {bench ? `p95 ${bench.p95_ms.toFixed(1)} ms · parallel` : "Local CPU"}
-                    </div>
-                  </div>
-                </section>
-
-                {/* Aceternity TracingBeam wrapping the calm editorial narrative */}
-                <TracingBeam>
-                  {/* Featured Evidence: Draggable Aceternity Compare + Custom WaveformPlayer */}
-                  {heroEx && threeArm && (
-                    <Reveal>
-                      <section className="section">
-                        <div className="section-head">
-                          <div>
-                            <p className="eyebrow" style={{ marginBottom: 6 }}>
-                              Verified ablation · MUCS-Hinglish (n=28)
-                            </p>
-                            <h2 className="section-title">What actually fixed Hinglish accuracy</h2>
-                          </div>
-                          <button className="btn ghost" onClick={() => setTab("autofix")}>
-                            Full 3-arm table <ArrowRight size={14} />
-                          </button>
+                <div className="grid gap-6 lg:grid-cols-[1.18fr_0.92fr]">
+                  <Card className="paper-grain border-rule bg-sheet shadow-none">
+                    <CardHeader className="pb-3">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <CardDescription className="font-mono text-[11px] text-ink-faint">
+                          Reference utterance
+                        </CardDescription>
+                        <label className="flex items-center gap-2 text-xs text-ink-soft">
+                          <span>Include 25 keyterms</span>
+                          <Switch
+                            checked={includeKeyterms}
+                            onCheckedChange={setIncludeKeyterms}
+                            className="data-[state=checked]:bg-terracotta"
+                          />
+                        </label>
+                      </div>
+                      <CardTitle className="font-display text-[19px] leading-snug font-normal text-ink">
+                        &ldquo;{heroEx.ref}&rdquo;
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent className="space-y-3">
+                      <div className="divide-y divide-rule rounded-lg border border-rule">
+                        <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-baseline gap-3 bg-brick-soft/35 px-3.5 py-3">
+                          <Badge variant="outline" className="bg-brick-soft font-mono text-[10px] text-brick border-brick/15">
+                            Arm A
+                          </Badge>
+                          <span className="text-[13.5px] leading-snug text-ink">{heroEx.arm_a_text}</span>
+                          <span className="font-mono text-xs font-medium text-brick">
+                            {(heroEx.arm_a_wer * 100).toFixed(0)}%
+                          </span>
                         </div>
-
-                        <div className="split-evidence">
-                          <div>
-                            <TranscriptCompare
-                              refText={heroEx.ref}
-                              armALabel="Arm A"
-                              armAText={heroEx.arm_a_text}
-                              armAWer={heroEx.arm_a_wer}
-                              armBLabel="Arm B"
-                              armBText={heroEx.arm_b_text}
-                              armBWer={heroEx.arm_b_wer}
-                              armCLabel="Arm C"
-                              armCText={heroEx.arm_c_text}
-                              armCWer={heroEx.arm_c_wer}
-                            />
-                            {heroEx.has_audio && (
-                              <WaveformPlayer
-                                src={heroEx.audio_file}
-                                barCount={54}
-                                label="Play MUCS-Hinglish ablation clip"
-                              />
-                            )}
-                          </div>
-
-                          <div>
-                            <div className="bar-list">
-                              {threeArm.arms.map((arm, idx) => (
-                                <div key={arm.key}>
-                                  <div className="bar-head">
-                                    <span>{arm.label}</span>
-                                    <span className="mono">
-                                      {(arm.fair_wer * 100).toFixed(1)}% · {arm.lat_p50_ms.toFixed(0)} ms
-                                    </span>
-                                  </div>
-                                  <div className="bar-track">
-                                    <motion.div
-                                      className={`bar-fill ${idx === 0 ? "muted" : idx === 1 ? "" : "accent"}`}
-                                      initial={{ width: 0 }}
-                                      whileInView={{ width: `${Math.min(100, arm.fair_wer * 125)}%` }}
-                                      viewport={{ once: true, amount: "some" }}
-                                      transition={{ duration: 0.7, delay: idx * 0.08, ease: [0.22, 1, 0.36, 1] }}
-                                    />
-                                  </div>
-                                </div>
-                              ))}
-                            </div>
-                            <p className="bar-note">
-                              Switching <span className="mono">mode=codemix</span> alone drove{" "}
-                              <strong>98.6%</strong> of the total improvement (
-                              <span className="mono">{(threeArm.delta_mode_only_fair_wer * 100).toFixed(1)} pp</span>).
-                              Adding 25 keyterms shifted WER by only{" "}
-                              <span className="mono">{(threeArm.delta_keyterms_only_fair_wer * 100).toFixed(2)} pp</span>{" "}
-                              (McNemar <span className="mono">p=1.0</span>, inconclusive).
-                            </p>
-                          </div>
-                        </div>
-                      </section>
-                    </Reveal>
-                  )}
-
-                  {/* Listen First — Law of Closure horizontal strip */}
-                  {queueClips.length > 0 && (
-                    <Reveal delay={0.05}>
-                      <section className="section">
-                        <div className="section-head">
-                          <div>
-                            <h2 className="section-title">Listen first</h2>
-                            <p className="section-desc">
-                              Highest-priority failures across {results.length} real turns. Select any card to open its
-                              audio, spectrogram, and pitch trace.
-                            </p>
-                          </div>
-                          <button
-                            className="btn ghost"
-                            onClick={() => {
-                              setFilter("LISTEN");
-                              setTab("calls");
-                            }}
-                          >
-                            Open queue <ArrowRight size={14} />
-                          </button>
-                        </div>
-
-                        <div className="closure-strip">
-                          {queueClips.map((r, idx) => (
-                            <motion.button
-                              key={r.clip.id}
-                              className="closure-card"
-                              initial={{ opacity: 0, y: 10 }}
-                              whileInView={{ opacity: 1, y: 0 }}
-                              viewport={{ once: true, amount: "some" }}
-                              transition={{ duration: 0.35, delay: Math.min(idx * 0.04, 0.24) }}
-                              whileHover={{ y: -2 }}
-                              onClick={() => {
-                                setSelectedId(r.clip.id);
-                                setTab("calls");
-                              }}
-                            >
-                              <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
-                                <span className={`tag ${bucketTone(r.failure_bucket)}`}>
-                                  {bucketLabel(r.failure_bucket)}
-                                </span>
-                                <span className="mono" style={{ fontSize: 11, color: "#847f75" }}>
-                                  {r.spectral ? `${r.spectral.snr_est_db.toFixed(0)} dB` : ""}
-                                </span>
-                              </div>
-                              <div className="closure-quote">
-                                &ldquo;{cleanText(r.clip.reference_text).slice(0, 62)}&rdquo;
-                              </div>
-                              <div className="mono" style={{ fontSize: 10.5, color: "#847f75" }}>
-                                {r.clip.id} · triage {r.triage_score.toFixed(2)}
-                              </div>
-                            </motion.button>
-                          ))}
-                        </div>
-                      </section>
-                    </Reveal>
-                  )}
-
-                  {/* Two Calm Editorial Analyses */}
-                  <Reveal delay={0.05}>
-                    <section className="section">
-                      <div className="split-2">
-                        <div>
-                          <h2 className="section-title" style={{ marginBottom: 6 }}>
-                            Scorer calibration
-                          </h2>
-                          <p className="section-desc" style={{ marginBottom: 18 }}>
-                            {cal?.n_controls ?? 42} labeled traps spanning valid Hinglish, negation, units, and prosody
-                            flips. Cohen&rsquo;s &kappa; ={" "}
-                            <span className="mono">{cal ? cal.kappa_vaanieval.toFixed(3) : "—"}</span> vs{" "}
-                            <span className="mono">{cal ? cal.kappa_vanilla_wer.toFixed(3) : "—"}</span> for vanilla WER.
-                          </p>
-                          {cal && (
-                            <RocChart
-                              vanilla={cal.roc_vanilla}
-                              vaanieval={cal.roc_vaanieval}
-                              aucVanilla={cal.auc_vanilla_wer}
-                              aucVaani={cal.auc_vaanieval}
-                            />
-                          )}
-                        </div>
-
-                        <div>
-                          <h2 className="section-title" style={{ marginBottom: 6 }}>
-                            Prosody &amp; honest limits
-                          </h2>
-                          <p className="section-desc" style={{ marginBottom: 18 }}>
-                            Balanced &lsquo;?&rsquo; vs &lsquo;.&rsquo; turns (24 Hindi, 24 Marathi questions, 56
-                            statements). No language shortcut or clean-audio hype.
-                          </p>
-                          {paModels && (
-                            <div className="bar-list">
-                              {[
-                                paModels.text_only,
-                                paModels.fusion,
-                                paModels.fourier_f0_only,
-                                paModels.language_shortcut_audit,
-                              ].map((m, idx) => (
-                                <div key={m.name}>
-                                  <div className="bar-head">
-                                    <span>{m.name}</span>
-                                    <span className="mono">AUC {m.auc.toFixed(3)}</span>
-                                  </div>
-                                  <div className="bar-track">
-                                    <motion.div
-                                      className={`bar-fill ${idx === 0 ? "ok" : idx === 3 ? "muted" : ""}`}
-                                      initial={{ width: 0 }}
-                                      whileInView={{ width: `${Math.max(4, m.auc * 100)}%` }}
-                                      viewport={{ once: true, amount: "some" }}
-                                      transition={{ duration: 0.65, delay: idx * 0.06, ease: [0.22, 1, 0.36, 1] }}
-                                    />
-                                  </div>
-                                </div>
-                              ))}
-                            </div>
-                          )}
-                          <p className="bar-note">
-                            <strong style={{ color: "#161513" }}>Reported honestly:</strong> Near-field audio averages{" "}
-                            <span className="mono">
-                              {run?.summary.acoustic_summary.median_snr_db?.toFixed(1) ?? "26.5"} dB
-                            </span>{" "}
-                            SNR, so acoustic LR alone scores{" "}
-                            <span className="mono">{card?.metrics.fourier_lr.auc.toFixed(3) ?? "0.448"}</span>.
-                            Meanwhile, <span className="mono">saaras:v4</span> produced{" "}
-                            <strong>{prosodyFlipClips.length} real prosody flips</strong> and{" "}
-                            <span className="mono">sarvam-105b</span> (
-                            {judgeStab ? `${(judgeStab.flip_rate * 100).toFixed(0)}%` : "0%"} flip rate) still missed{" "}
-                            <em>&ldquo;refund approved?&rdquo;</em> vs <em>&ldquo;.&rdquo;</em>
-                          </p>
-
-                          {Object.keys(buckets).length > 0 && (
-                            <div style={{ marginTop: 22, paddingTop: 16, borderTop: "1px solid var(--line)" }}>
-                              <div className="mono" style={{ fontSize: 10.5, color: "#847f75", marginBottom: 10 }}>
-                                TRIAGE BREAKDOWN ({run?.summary.n ?? 0} CLIPS)
-                              </div>
-                              <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-                                {Object.entries(buckets)
-                                  .sort((a, b) => b[1] - a[1])
-                                  .map(([k, v]) => (
-                                    <span className={`tag ${bucketTone(k)}`} key={k}>
-                                      {bucketLabel(k)} · {v}
-                                    </span>
-                                  ))}
-                              </div>
-                            </div>
-                          )}
+                        <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-baseline gap-3 bg-forest-soft/35 px-3.5 py-3">
+                          <Badge variant="outline" className="bg-forest-soft font-mono text-[10px] text-forest border-forest/15">
+                            {includeKeyterms ? "Arm C" : "Arm B"}
+                          </Badge>
+                          <span className="text-[13.5px] leading-snug text-ink">{activeComparedText}</span>
+                          <span className="font-mono text-xs font-medium text-forest">
+                            {((activeComparedWer ?? 0) * 100).toFixed(0)}%
+                          </span>
                         </div>
                       </div>
-                    </section>
-                  </Reveal>
-                </TracingBeam>
+                      {heroEx.has_audio && (
+                        <WaveformPlayer
+                          src={heroEx.audio_file}
+                          barCount={52}
+                          label="Play MUCS-Hinglish ablation clip"
+                        />
+                      )}
+                    </CardContent>
+                  </Card>
 
-                {/* Honest Zeigarnik progress line */}
-                <div className="progress-line">
-                  <span>
-                    <strong style={{ color: "#161513" }}>{checksDone} of 5 checks verified.</strong> Optional next step:
-                    add noisy phone clips to <span className="mono">data/custom/</span> to stress-test low-SNR
-                    prediction.
-                  </span>
-                  <div className="progress-meter">
-                    <div className="progress-track">
-                      <motion.div
-                        className="progress-fill"
-                        initial={{ width: 0 }}
-                        animate={{ width: `${(checksDone / 5) * 100}%` }}
-                        transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
-                      />
-                    </div>
-                    <span className="mono" style={{ fontSize: 11 }}>
-                      {checksDone}/5
-                    </span>
-                  </div>
+                  <Card className="border-rule bg-sheet shadow-none">
+                    <CardHeader className="pb-2">
+                      <CardTitle className="font-sans text-sm font-medium text-ink">
+                        Fair WER by configuration (lower is better)
+                      </CardTitle>
+                      <CardDescription className="text-xs text-ink-soft">
+                        Hover any bar for exact cohort percentage.
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      <ThreeArmChart arms={threeArm.arms} />
+                      <p className="mt-3 text-[12.5px] leading-relaxed text-ink-soft">
+                        Switching <code className="font-mono text-[11.5px] text-ink">mode=codemix</code> drove{" "}
+                        <strong className="font-medium text-ink">98.6%</strong> of the total improvement (
+                        <span className="font-mono">{(threeArm.delta_mode_only_fair_wer * 100).toFixed(1)} pp</span>).
+                        Adding 25 keyterms shifted WER by only{" "}
+                        <span className="font-mono">{(threeArm.delta_keyterms_only_fair_wer * 100).toFixed(2)} pp</span>{" "}
+                        (McNemar <span className="font-mono">p=1.0</span>, inconclusive).
+                      </p>
+                    </CardContent>
+                  </Card>
                 </div>
-              </>
+              </section>
             )}
 
-            {/* ===================== TAB 2: CALLS INSPECTOR ===================== */}
-            {tab === "calls" && (
-              <section className="section" style={{ borderBottom: "none", paddingTop: 34 }}>
-                <div className="section-head" style={{ marginBottom: 18 }}>
+            <Separator className="bg-rule" />
+
+            {/* Section 2: Law of Closure Listen-First strip */}
+            {queueClips.length > 0 && (
+              <section className="py-12">
+                <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
                   <div>
-                    <h1 className="section-title" style={{ fontSize: 30 }}>
-                      Call inspector
-                    </h1>
-                    <p className="section-desc">
-                      Real public CC-BY-4.0 audio turns ranked by triage score. Select any row to inspect spectrum,
-                      pitch, and transcript.
+                    <h2 className="font-display text-2xl font-normal text-ink">Listen first</h2>
+                    <p className="mt-1 text-[13.5px] text-ink-soft">
+                      Highest-priority failures across {results.length} real turns. Click any card to inspect its audio and pitch trace.
                     </p>
                   </div>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="text-ink-soft hover:text-ink"
+                    onClick={() => {
+                      setFilter("LISTEN");
+                      setTab("calls");
+                    }}
+                  >
+                    Open queue <ArrowRight className="ml-1 size-3.5" />
+                  </Button>
                 </div>
 
-                <div className="filters">
-                  {[
-                    ["ALL", `All (${results.length})`],
-                    ["LISTEN", "Listen first"],
-                    ["PROSODY", `Prosody flips (${prosodyFlipClips.length})`],
-                    ["LINGUISTIC", "Linguistic"],
-                    ["ACOUSTIC", "Acoustic"],
-                    ["Q", "Questions"],
-                    ["S", "Statements"],
-                    ["DIAR", "Indic-DiarBench"],
-                    ["MUCS", "MUCS-Hinglish"],
-                  ].map(([key, label]) => (
+                <div className="flex snap-x snap-mandatory gap-3.5 overflow-x-auto pb-3">
+                  {queueClips.map((r) => (
                     <button
-                      key={key}
-                      className={`filter-chip ${filter === key ? "active" : ""}`}
-                      onClick={() => setFilter(key)}
+                      key={r.clip.id}
+                      type="button"
+                      onClick={() => {
+                        setSelectedId(r.clip.id);
+                        setTab("calls");
+                      }}
+                      className="paper-grain w-[278px] shrink-0 snap-start rounded-xl border border-rule bg-sheet p-4 text-left transition-colors hover:border-ink"
                     >
-                      {label}
+                      <div className="flex items-center justify-between gap-2">
+                        <Badge variant="outline" className={cn("font-mono text-[10px]", bucketBadgeClass(r.failure_bucket))}>
+                          {bucketText(r.failure_bucket)}
+                        </Badge>
+                        <span className="font-mono text-[11px] text-ink-faint">
+                          {r.spectral ? `${r.spectral.snr_est_db.toFixed(0)} dB` : ""}
+                        </span>
+                      </div>
+                      <p className="mt-2.5 line-clamp-2 font-display text-[15px] leading-snug text-ink">
+                        &ldquo;{cleanText(r.clip.reference_text).slice(0, 68)}&rdquo;
+                      </p>
+                      <p className="mt-2.5 font-mono text-[10.5px] text-ink-faint">
+                        {r.clip.id} · triage {r.triage_score.toFixed(2)}
+                      </p>
                     </button>
                   ))}
                 </div>
-
-                {filtered.length === 0 ? (
-                  <ActionableEmptyState
-                    icon={<SearchX size={18} />}
-                    title="No calls match this filter"
-                    helper="Widen the filter to inspect all 132 analyzed CC-BY-4.0 turns."
-                    ctaLabel="Show all calls"
-                    onAction={() => setFilter("ALL")}
-                  />
-                ) : (
-                  <div className="inspector-grid">
-                    <div className="table-wrap">
-                      <table>
-                        <thead>
-                          <tr>
-                            <th>Clip</th>
-                            <th>Bucket</th>
-                            <th>SNR</th>
-                            <th>WER</th>
-                            <th>Triage</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {filtered.map((r) => (
-                            <tr
-                              key={r.clip.id}
-                              className={`clickable ${selected?.clip.id === r.clip.id ? "selected" : ""}`}
-                              onClick={() => setSelectedId(r.clip.id)}
-                            >
-                              <td>
-                                <div className="mono" style={{ fontSize: 11.5, color: "#161513" }}>
-                                  {r.clip.id}
-                                </div>
-                                <div style={{ fontSize: 12, color: "#5e5a52", marginTop: 2 }}>
-                                  {cleanText(r.clip.reference_text).slice(0, 52)}
-                                </div>
-                              </td>
-                              <td>
-                                <span className={`tag ${bucketTone(r.failure_bucket)}`}>
-                                  {bucketLabel(r.failure_bucket)}
-                                </span>
-                              </td>
-                              <td className="mono">{r.spectral?.snr_est_db.toFixed(1)}</td>
-                              <td className="mono">
-                                {r.fair_wer !== null && r.fair_wer !== undefined
-                                  ? `${(r.fair_wer * 100).toFixed(0)}%`
-                                  : "—"}
-                              </td>
-                              <td className="mono">{r.triage_score.toFixed(2)}</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-
-                    {selected && (
-                      <motion.div
-                        key={selected.clip.id}
-                        initial={{ opacity: 0, y: 6 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ duration: 0.22 }}
-                        className="paper-panel inspector-pane"
-                      >
-                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-                          <span className="mono" style={{ fontSize: 11.5, color: "#5e5a52" }}>
-                            {selected.clip.id}
-                          </span>
-                          <span className={`tag ${bucketTone(selected.failure_bucket)}`}>
-                            {bucketLabel(selected.failure_bucket)}
-                          </span>
-                        </div>
-
-                        <div className="transcript">
-                          {selected.clip.prev_turn_text && (
-                            <div className="prev">Previous: &ldquo;{cleanText(selected.clip.prev_turn_text)}&rdquo;</div>
-                          )}
-                          <div className="cur">&ldquo;{cleanText(selected.clip.reference_text)}&rdquo;</div>
-                          {selected.transcription && !selected.transcription.error_type && (
-                            <div className="asr">
-                              saaras:v4 ({selected.transcription.latency_ms.toFixed(0)} ms): &ldquo;
-                              {selected.transcription.text}&rdquo;
-                              <div className="mono" style={{ fontSize: 10.5, color: "#5e5a52", marginTop: 3 }}>
-                                Vanilla {((selected.vanilla_wer ?? 0) * 100).toFixed(1)}% · Fair{" "}
-                                {((selected.fair_wer ?? 0) * 100).toFixed(1)}%
-                              </div>
-                            </div>
-                          )}
-                        </div>
-
-                        {selected.audio_public_url && (
-                          <WaveformPlayer
-                            key={selected.clip.id}
-                            src={selected.audio_public_url}
-                            barCount={40}
-                            compact
-                            label={`Play ${selected.clip.id}`}
-                          />
-                        )}
-
-                        {selected.spectrogram_file && (
-                          <figure className="spec-figure">
-                            <img src={`/demo/spectrograms/${selected.spectrogram_file}`} alt="STFT Spectrogram" />
-                            <figcaption>STFT spectrogram &amp; Welch power spectrum (analysis-only Fourier)</figcaption>
-                          </figure>
-                        )}
-
-                        <F0ContourChart
-                          times={selected.prosody?.f0_times_s ?? []}
-                          contourSt={selected.prosody?.f0_contour_st ?? []}
-                          isQuestion={selected.clip.is_question}
-                        />
-                        <div style={{ marginTop: 8 }}>
-                          <PsdMiniChart freqs={selected.psd_freqs_hz} db={selected.psd_db} />
-                        </div>
-
-                        {selected.spectral && (
-                          <div className="meta-grid">
-                            <div className="meta-cell">
-                              <div className="meta-k">Blind SNR</div>
-                              <div className="meta-v">{selected.spectral.snr_est_db.toFixed(1)} dB</div>
-                            </div>
-                            <div className="meta-cell">
-                              <div className="meta-k">&gt;3.4 kHz energy</div>
-                              <div className="meta-v">{(selected.spectral.high_freq_ratio * 100).toFixed(2)}%</div>
-                            </div>
-                            <div className="meta-cell">
-                              <div className="meta-k">50 Hz hum z-score</div>
-                              <div className="meta-v">{selected.spectral.hum_50hz_zscore.toFixed(1)}</div>
-                            </div>
-                            <div className="meta-cell">
-                              <div className="meta-k">Voicing conf.</div>
-                              <div className="meta-v">{selected.prosody?.voicing_confidence.toFixed(2) ?? "—"}</div>
-                            </div>
-                          </div>
-                        )}
-
-                        <div style={{ fontSize: 12.5, color: "#5e5a52", lineHeight: 1.55 }}>
-                          <div>
-                            <strong style={{ color: "#161513" }}>Diagnosis:</strong> {selected.reasons.join(" ")}
-                          </div>
-                          <div style={{ marginTop: 6, color: "#166534" }}>
-                            <strong>Recommended fix:</strong> {selected.recommended_fix}
-                          </div>
-                        </div>
-                      </motion.div>
-                    )}
-                  </div>
-                )}
               </section>
             )}
 
-            {/* ===================== TAB 3: AUTO-FIX & EXPERIMENTS ===================== */}
-            {tab === "autofix" && (
-              <>
-                <section className="section" style={{ paddingTop: 34 }}>
-                  <div className="section-head">
-                    <div>
-                      <h1 className="section-title" style={{ fontSize: 30 }}>
-                        3-arm ablation &amp; auto-fix
-                      </h1>
-                      <p className="section-desc">
-                        Every proposed fix is isolated against a matched baseline so we report what actually moved
-                        accuracy.
-                      </p>
-                    </div>
-                    {threeArm && (
-                      <span className={`tag ${threeArm.gate_c_vs_b.status === "INCONCLUSIVE" ? "warn" : "ok"}`}>
-                        C vs B: {threeArm.gate_c_vs_b.status}
+            <Separator className="bg-rule" />
+
+            {/* Section 3: Real Recharts Scorer Calibration + Prosody & Honest Audit */}
+            <section className="py-12">
+              <div className="grid gap-6 lg:grid-cols-2">
+                <Card className="border-rule bg-sheet shadow-none">
+                  <CardHeader className="pb-2">
+                    <CardTitle className="font-display text-2xl font-normal text-ink">
+                      Scorer calibration
+                    </CardTitle>
+                    <CardDescription className="text-[13px] text-ink-soft">
+                      {cal?.n_controls ?? 42} labeled traps spanning valid Hinglish, negation, units, and prosody flips.
+                      Cohen&rsquo;s &kappa; ={" "}
+                      <span className="font-mono text-ink">{cal ? cal.kappa_vaanieval.toFixed(3) : "—"}</span> vs{" "}
+                      <span className="font-mono">{cal ? cal.kappa_vanilla_wer.toFixed(3) : "—"}</span> for vanilla WER.
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    {cal && <RocChart vanilla={cal.roc_vanilla} vaanieval={cal.roc_vaanieval} />}
+                    <div className="mt-2 flex flex-wrap gap-4 font-mono text-[11px] text-ink-soft">
+                      <span className="inline-flex items-center gap-1.5">
+                        <span className="h-0.5 w-4 bg-terracotta" /> VaaniEval AUC {cal?.auc_vaanieval.toFixed(3)}
                       </span>
-                    )}
-                  </div>
-
-                  {threeArm && (
-                    <div className="table-wrap">
-                      <table>
-                        <thead>
-                          <tr>
-                            <th>Configuration</th>
-                            <th>Vanilla WER</th>
-                            <th>Fair WER</th>
-                            <th>Pass rate</th>
-                            <th>Median latency</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {threeArm.arms.map((a) => (
-                            <tr key={a.key}>
-                              <td style={{ fontWeight: 500 }}>{a.label}</td>
-                              <td className="mono">{(a.vanilla_wer * 100).toFixed(1)}%</td>
-                              <td
-                                className="mono"
-                                style={{ color: a.key === "codemix_keyterms" ? "#166534" : undefined, fontWeight: 500 }}
-                              >
-                                {(a.fair_wer * 100).toFixed(1)}%
-                              </td>
-                              <td className="mono">{(a.pass_rate * 100).toFixed(1)}%</td>
-                              <td className="mono">{a.lat_p50_ms.toFixed(1)} ms</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
+                      <span className="inline-flex items-center gap-1.5">
+                        <span className="h-0.5 w-4 border-t border-dashed border-ink-faint" /> Vanilla WER {cal?.auc_vanilla_wer.toFixed(3)}
+                      </span>
                     </div>
-                  )}
-                </section>
+                  </CardContent>
+                </Card>
 
-                <section className="section">
-                  <div className="split-2">
-                    <div>
-                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
-                        <h2 className="section-title">Extracted keyterms</h2>
-                        <button
-                          className="btn sm"
-                          onClick={() => copyText("kt", JSON.stringify(keyterms.map((k) => k.term), null, 2))}
-                        >
-                          {copied === "kt" ? <Check size={13} /> : <Copy size={13} />}
-                          {copied === "kt" ? "Copied" : "Copy JSON"}
-                        </button>
-                      </div>
-                      <p className="section-desc" style={{ marginBottom: 16 }}>
-                        Top code-switch English tokens and loanwords mined from failing turns (&le;50 limit for{" "}
-                        <span className="mono">saaras:v4</span>).
-                      </p>
-                      <div className="kt-list">
-                        {keyterms.slice(0, 28).map((k) => (
-                          <span className="kt-item" key={k.term}>
-                            <span>{k.term}</span>
-                            <span>{k.score.toFixed(1)}</span>
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-
-                    <div>
-                      <h2 className="section-title" style={{ marginBottom: 6 }}>
-                        Bayes routing threshold
-                      </h2>
-                      <p className="section-desc" style={{ marginBottom: 18 }}>
-                        Exact cost cutoff <span className="mono">&tau;* = C_FP / (C_FP + C_FN)</span> balancing false
-                        alarms against missed failures.
-                      </p>
-                      <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, marginBottom: 8 }}>
-                        <span>
-                          Missed-failure cost ratio: <strong>{costFn}:1</strong>
-                        </span>
-                        <span className="mono" style={{ color: "#c2410c" }}>
-                          &tau;* = {tau.toFixed(3)}
-                        </span>
-                      </div>
-                      <input
-                        className="slider"
-                        type="range"
-                        min={1}
-                        max={8}
-                        step={1}
-                        value={costFn}
-                        onChange={(e) => setCostFn(Number(e.target.value))}
+                <Card className="border-rule bg-sheet shadow-none">
+                  <CardHeader className="pb-2">
+                    <CardTitle className="font-display text-2xl font-normal text-ink">
+                      Prosody &amp; honest limits
+                    </CardTitle>
+                    <CardDescription className="text-[13px] text-ink-soft">
+                      Balanced &lsquo;?&rsquo; vs &lsquo;.&rsquo; turns (24 Hindi, 24 Marathi questions, 56 statements).
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    {paModels && (
+                      <ProsodyBarChart
+                        models={[
+                          paModels.text_only,
+                          paModels.fusion,
+                          paModels.fourier_f0_only,
+                          paModels.language_shortcut_audit,
+                        ]}
                       />
-                      <div className="meta-grid-3">
-                        <div className="meta-cell-3">
-                          <div className="meta-k">Fast default</div>
-                          <div className="meta-v">{routingStats.fastPct.toFixed(0)}%</div>
-                        </div>
-                        <div className="meta-cell-3">
-                          <div className="meta-k">Escalated</div>
-                          <div className="meta-v">{routingStats.escalatePct.toFixed(0)}%</div>
-                        </div>
-                        <div className="meta-cell-3">
-                          <div className="meta-k">Est. saved</div>
-                          <div className="meta-v" style={{ color: "#166534" }}>
-                            {routingStats.estSavingsPct.toFixed(1)}%
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </section>
-
-                {cal && (
-                  <section className="section" style={{ borderBottom: "none" }}>
-                    <h2 className="section-title" style={{ marginBottom: 6 }}>
-                      Where vanilla WER lied
-                    </h2>
-                    <p className="section-desc" style={{ marginBottom: 18 }}>
-                      Paired-bootstrap &Delta;AUC ={" "}
-                      <span className="mono">
-                        +{cal.delta_auc.delta.toFixed(3)} [{cal.delta_auc.ci_low.toFixed(3)}–
-                        {cal.delta_auc.ci_high.toFixed(3)}]
+                    )}
+                    <p className="mt-2 text-[12.5px] leading-relaxed text-ink-soft">
+                      <strong className="font-medium text-ink">Reported honestly:</strong> Near-field audio averages{" "}
+                      <span className="font-mono">
+                        {run?.summary.acoustic_summary.median_snr_db?.toFixed(1) ?? "26.5"} dB
                       </span>{" "}
-                      · VaaniEval trap FNR ={" "}
-                      <span className="mono">{(cal.false_negative_rate_on_traps.vaanieval.rate * 100).toFixed(1)}%</span>{" "}
-                      vs Vanilla{" "}
-                      <span className="mono">{(cal.false_negative_rate_on_traps.vanilla_wer.rate * 100).toFixed(1)}%</span>.
+                      SNR, so acoustic LR alone scores{" "}
+                      <span className="font-mono">{card?.metrics.fourier_lr.auc.toFixed(3) ?? "0.448"}</span>.
+                      Meanwhile, <span className="font-mono">saaras:v4</span> produced{" "}
+                      <strong className="font-medium text-ink">{prosodyFlipClips.length} real prosody flips</strong> and{" "}
+                      <span className="font-mono">sarvam-105b</span> (
+                      {judgeStab ? `${(judgeStab.flip_rate * 100).toFixed(0)}%` : "0%"} flip rate) still missed{" "}
+                      <em>&ldquo;refund approved?&rdquo;</em> vs <em>&ldquo;.&rdquo;</em>
                     </p>
-                    <div className="table-wrap">
-                      <table>
-                        <thead>
-                          <tr>
-                            <th>ID</th>
-                            <th>Category</th>
-                            <th>Reference &rarr; Candidate</th>
-                            <th>Vanilla</th>
-                            <th>Fair</th>
-                            <th>Verdict</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {cal.cases
-                            .filter((c) => c.deceptive_pass || c.vaani_pred_bad !== c.vanilla_pred_bad)
-                            .slice(0, 12)
-                            .map((c) => (
-                              <tr key={c.id}>
-                                <td className="mono">{c.id}</td>
-                                <td className="mono">{c.category}</td>
-                                <td>
-                                  <div>{c.reference_text}</div>
-                                  <div style={{ fontSize: 12, color: "#5e5a52" }}>
-                                    &rarr; {c.candidate_text || "(empty drop)"}
-                                  </div>
-                                </td>
-                                <td className="mono">{(c.vanilla_wer * 100).toFixed(0)}%</td>
-                                <td className="mono">{(c.fair_wer * 100).toFixed(0)}%</td>
-                                <td>
-                                  <span className={`tag ${c.vaani_pred_bad ? "bad" : "ok"}`}>
-                                    {bucketLabel(c.bucket)}
-                                  </span>
-                                </td>
-                              </tr>
-                            ))}
-                        </tbody>
-                      </table>
+                    {Object.keys(buckets).length > 0 && (
+                      <div className="mt-4 flex flex-wrap gap-1.5 border-t border-rule pt-3">
+                        {Object.entries(buckets)
+                          .sort((a, b) => b[1] - a[1])
+                          .map(([k, v]) => (
+                            <Badge key={k} variant="outline" className={cn("font-mono text-[10.5px]", bucketBadgeClass(k))}>
+                              {bucketText(k)} · {v}
+                            </Badge>
+                          ))}
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              </div>
+            </section>
+          </TracingBeam>
+
+          {/* Zeigarnik honest progress row */}
+          <div className="flex flex-wrap items-center justify-between gap-4 border-t border-rule pt-6 text-[13px] text-ink-soft">
+            <span>
+              <strong className="font-medium text-ink">{checksDone} of 5 checks verified.</strong> Optional next step:
+              add noisy phone clips in <code className="font-mono text-xs text-ink">data/custom/</code> to stress-test low-SNR prediction.
+            </span>
+            <div className="flex min-w-[160px] items-center gap-2.5">
+              <div className="h-1 flex-1 overflow-hidden rounded-full bg-rule">
+                <div className="h-full bg-terracotta" style={{ width: `${(checksDone / 5) * 100}%` }} />
+              </div>
+              <span className="font-mono text-[11px] text-ink-faint">{checksDone}/5</span>
+            </div>
+          </div>
+        </TabsContent>
+
+        {/* ================= CALLS INSPECTOR ================= */}
+        <TabsContent value="calls" className="mt-0 pt-8">
+          <div className="mb-5">
+            <h1 className="font-display text-3xl font-normal text-ink">Call inspector</h1>
+            <p className="mt-1 text-[14px] text-ink-soft">
+              Real public CC-BY-4.0 audio turns ranked by triage score. Select any row to inspect spectrum, pitch, and transcript.
+            </p>
+          </div>
+
+          <div className="mb-5 flex flex-wrap gap-1.5">
+            {[
+              ["ALL", `All (${results.length})`],
+              ["LISTEN", "Listen first"],
+              ["PROSODY", `Prosody flips (${prosodyFlipClips.length})`],
+              ["LINGUISTIC", "Linguistic"],
+              ["ACOUSTIC", "Acoustic"],
+              ["Q", "Questions"],
+              ["S", "Statements"],
+              ["DIAR", "Indic-DiarBench"],
+              ["MUCS", "MUCS-Hinglish"],
+            ].map(([key, label]) => (
+              <Button
+                key={key}
+                size="sm"
+                variant={filter === key ? "default" : "outline"}
+                className={
+                  filter === key
+                    ? "bg-ink text-paper hover:bg-ink/90"
+                    : "border-rule bg-sheet text-ink-soft hover:bg-stone hover:text-ink"
+                }
+                onClick={() => setFilter(key)}
+              >
+                {label}
+              </Button>
+            ))}
+          </div>
+
+          {filtered.length === 0 ? (
+            <Card className="border-dashed border-rule-strong bg-sheet py-12 text-center shadow-none">
+              <div className="mx-auto mb-3 flex size-10 items-center justify-center rounded-full bg-stone text-ink-soft">
+                <SearchX className="size-4" />
+              </div>
+              <h2 className="font-display text-xl text-ink">No calls match this filter</h2>
+              <p className="mt-1 text-sm text-ink-soft">Widen the filter to inspect all {results.length} analyzed turns.</p>
+              <Button className="mt-4 bg-ink text-paper" onClick={() => setFilter("ALL")}>
+                Show all calls
+              </Button>
+            </Card>
+          ) : (
+            <div className="grid items-start gap-6 lg:grid-cols-[1.15fr_0.85fr]">
+              <Card className="overflow-hidden border-rule bg-sheet shadow-none">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="border-rule hover:bg-transparent">
+                      <TableHead className="font-mono text-[11px] font-medium text-ink-faint">Clip</TableHead>
+                      <TableHead className="font-mono text-[11px] font-medium text-ink-faint">Bucket</TableHead>
+                      <TableHead className="font-mono text-[11px] font-medium text-ink-faint">SNR</TableHead>
+                      <TableHead className="font-mono text-[11px] font-medium text-ink-faint">WER</TableHead>
+                      <TableHead className="font-mono text-[11px] font-medium text-ink-faint">Triage</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {filtered.map((r) => (
+                      <TableRow
+                        key={r.clip.id}
+                        onClick={() => setSelectedId(r.clip.id)}
+                        className={cn(
+                          "cursor-pointer border-rule",
+                          selected?.clip.id === r.clip.id
+                            ? "bg-terracotta-soft/45 hover:bg-terracotta-soft/55"
+                            : "hover:bg-stone/50"
+                        )}
+                      >
+                        <TableCell>
+                          <div className="font-mono text-[11.5px] text-ink">{r.clip.id}</div>
+                          <div className="mt-0.5 max-w-[260px] truncate text-xs text-ink-soft">
+                            {cleanText(r.clip.reference_text)}
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant="outline" className={cn("font-mono text-[10px]", bucketBadgeClass(r.failure_bucket))}>
+                            {bucketText(r.failure_bucket)}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="font-mono text-xs">{r.spectral?.snr_est_db.toFixed(1)}</TableCell>
+                        <TableCell className="font-mono text-xs">
+                          {r.fair_wer !== null && r.fair_wer !== undefined ? `${(r.fair_wer * 100).toFixed(0)}%` : "—"}
+                        </TableCell>
+                        <TableCell className="font-mono text-xs">{r.triage_score.toFixed(2)}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </Card>
+
+              {selected && (
+                <Card className="paper-grain sticky top-20 border-rule bg-sheet shadow-none">
+                  <CardHeader className="pb-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-[11.5px] text-ink-soft">{selected.clip.id}</span>
+                      <Badge variant="outline" className={cn("font-mono text-[10px]", bucketBadgeClass(selected.failure_bucket))}>
+                        {bucketText(selected.failure_bucket)}
+                      </Badge>
                     </div>
-                  </section>
-                )}
-              </>
-            )}
-
-            {/* ===================== TAB 4: GUARDRAIL SDK ===================== */}
-            {tab === "guardrail" && (
-              <section className="section" style={{ borderBottom: "none", paddingTop: 34 }}>
-                <div className="section-head">
-                  <div>
-                    <h1 className="section-title" style={{ fontSize: 30 }}>
-                      VaaniGuard SDK
-                    </h1>
-                    <p className="section-desc">
-                      Runs on CPU in parallel with <span className="mono">saaras:v4</span> (p50{" "}
-                      <span className="mono">{bench?.p50_ms.toFixed(1) ?? "21.1"} ms</span>) — zero LLM call, zero
-                      added latency.
-                    </p>
-                  </div>
-                </div>
-
-                <div className="split-2">
-                  <div>
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
-                      <h2 className="mini-head" style={{ margin: 0 }}>
-                        Drop-in Python quickstart
-                      </h2>
-                      <button className="btn sm" onClick={() => copyText("sdk", SDK_SNIPPET)}>
-                        {copied === "sdk" ? <Check size={13} /> : <Copy size={13} />}
-                        {copied === "sdk" ? "Copied" : "Copy"}
-                      </button>
-                    </div>
-                    <pre className="code">{SDK_SNIPPET}</pre>
-
-                    {ttsAudit.length > 0 && (
-                      <div style={{ marginTop: 28 }}>
-                        <h2 className="mini-head">Native {ttsAudit[0].model} prompts</h2>
-                        <p className="mini-desc" style={{ marginBottom: 8 }}>
-                          Generated live with <span className="mono">{ttsAudit[0].speaker ?? "native voice"}</span> and
-                          audited via Fourier SNR.
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    <div className="border-l-2 border-rule-strong pl-3.5">
+                      {selected.clip.prev_turn_text && (
+                        <p className="mb-1 text-xs text-ink-faint">
+                          Previous: &ldquo;{cleanText(selected.clip.prev_turn_text)}&rdquo;
                         </p>
-                        <div>
-                          {ttsAudit.map((item) => (
-                            <div key={item.slug} className="prompt-row">
-                              <div style={{ display: "flex", justifyContent: "space-between", gap: 8, marginBottom: 4 }}>
-                                <span className={`tag ${actionTone(item.action)}`}>
-                                  {item.language} · {item.action}
-                                </span>
-                                <span className="mono" style={{ fontSize: 11, color: "#847f75" }}>
-                                  {item.spectral.snr_est_db.toFixed(1)} dB · {item.spectral.duration_s.toFixed(1)}s
-                                </span>
-                              </div>
-                              <div style={{ fontSize: 13, color: "#161513", marginBottom: 4 }}>
-                                &ldquo;{item.text}&rdquo;
-                              </div>
-                              <WaveformPlayer
-                                src={item.audio_url}
-                                barCount={38}
-                                compact
-                                label={`Play ${item.slug}`}
-                              />
-                            </div>
-                          ))}
+                      )}
+                      <p className="font-display text-[17px] leading-snug text-ink">
+                        &ldquo;{cleanText(selected.clip.reference_text)}&rdquo;
+                      </p>
+                      {selected.transcription && !selected.transcription.error_type && (
+                        <p className="mt-2 text-xs text-indigo">
+                          saaras:v4 ({selected.transcription.latency_ms.toFixed(0)} ms): &ldquo;{selected.transcription.text}&rdquo;
+                          <span className="mt-0.5 block font-mono text-[10.5px] text-ink-soft">
+                            Vanilla {((selected.vanilla_wer ?? 0) * 100).toFixed(1)}% · Fair{" "}
+                            {((selected.fair_wer ?? 0) * 100).toFixed(1)}%
+                          </span>
+                        </p>
+                      )}
+                    </div>
+
+                    {selected.audio_public_url && (
+                      <WaveformPlayer key={selected.clip.id} src={selected.audio_public_url} barCount={40} compact />
+                    )}
+
+                    {selected.spectrogram_file && (
+                      <figure className="rounded-lg border border-rule bg-paper p-1.5">
+                        <img
+                          src={`/demo/spectrograms/${selected.spectrogram_file}`}
+                          alt="STFT Spectrogram"
+                          className="w-full rounded"
+                        />
+                        <figcaption className="px-1 pt-1.5 font-mono text-[10px] text-ink-faint">
+                          STFT spectrogram &amp; Welch power spectrum (analysis-only Fourier)
+                        </figcaption>
+                      </figure>
+                    )}
+
+                    <F0ContourChart
+                      times={selected.prosody?.f0_times_s ?? []}
+                      contourSt={selected.prosody?.f0_contour_st ?? []}
+                      isQuestion={selected.clip.is_question}
+                    />
+                    <PsdMiniChart freqs={selected.psd_freqs_hz} db={selected.psd_db} />
+
+                    {selected.spectral && (
+                      <div className="grid grid-cols-2 divide-y divide-rule border-y border-rule text-xs">
+                        <div className="py-2 pr-2">
+                          <div className="font-mono text-[10px] text-ink-faint">Blind SNR</div>
+                          <div className="font-mono text-ink">{selected.spectral.snr_est_db.toFixed(1)} dB</div>
+                        </div>
+                        <div className="border-l border-rule py-2 pl-3">
+                          <div className="font-mono text-[10px] text-ink-faint">&gt;3.4 kHz energy</div>
+                          <div className="font-mono text-ink">{(selected.spectral.high_freq_ratio * 100).toFixed(2)}%</div>
+                        </div>
+                        <div className="py-2 pr-2">
+                          <div className="font-mono text-[10px] text-ink-faint">50 Hz hum z-score</div>
+                          <div className="font-mono text-ink">{selected.spectral.hum_50hz_zscore.toFixed(1)}</div>
+                        </div>
+                        <div className="border-l border-rule py-2 pl-3">
+                          <div className="font-mono text-[10px] text-ink-faint">Voicing confidence</div>
+                          <div className="font-mono text-ink">{selected.prosody?.voicing_confidence.toFixed(2) ?? "—"}</div>
                         </div>
                       </div>
                     )}
+
+                    <div className="space-y-1.5 text-[12.5px] leading-relaxed text-ink-soft">
+                      <p>
+                        <strong className="font-medium text-ink">Diagnosis:</strong> {selected.reasons.join(" ")}
+                      </p>
+                      <p className="text-forest">
+                        <strong>Recommended fix:</strong> {selected.recommended_fix}
+                      </p>
+                    </div>
+                  </CardContent>
+                </Card>
+              )}
+            </div>
+          )}
+        </TabsContent>
+
+        {/* ================= AUTO-FIX ================= */}
+        <TabsContent value="autofix" className="mt-0 space-y-10 pt-8">
+          <section>
+            <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <h1 className="font-display text-3xl font-normal text-ink">3-arm ablation &amp; auto-fix</h1>
+                <p className="mt-1 text-[14px] text-ink-soft">
+                  Every proposed fix is isolated against a matched baseline so we report what actually moved accuracy.
+                </p>
+              </div>
+              {threeArm && (
+                <Badge
+                  variant="outline"
+                  className={
+                    threeArm.gate_c_vs_b.status === "INCONCLUSIVE"
+                      ? "bg-ochre-soft font-mono text-xs text-ochre border-ochre/20"
+                      : "bg-forest-soft font-mono text-xs text-forest border-forest/20"
+                  }
+                >
+                  C vs B: {threeArm.gate_c_vs_b.status}
+                </Badge>
+              )}
+            </div>
+            {threeArm && (
+              <Card className="overflow-hidden border-rule bg-sheet shadow-none">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="border-rule hover:bg-transparent">
+                      <TableHead className="font-mono text-[11px] font-medium text-ink-faint">Configuration</TableHead>
+                      <TableHead className="font-mono text-[11px] font-medium text-ink-faint">Vanilla WER</TableHead>
+                      <TableHead className="font-mono text-[11px] font-medium text-ink-faint">Fair WER</TableHead>
+                      <TableHead className="font-mono text-[11px] font-medium text-ink-faint">Pass rate</TableHead>
+                      <TableHead className="font-mono text-[11px] font-medium text-ink-faint">Median latency</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {threeArm.arms.map((a) => (
+                      <TableRow key={a.key} className="border-rule">
+                        <TableCell className="font-medium text-ink">{a.label}</TableCell>
+                        <TableCell className="font-mono text-xs">{(a.vanilla_wer * 100).toFixed(1)}%</TableCell>
+                        <TableCell className={cn("font-mono text-xs font-medium", a.key === "codemix_keyterms" && "text-forest")}>
+                          {(a.fair_wer * 100).toFixed(1)}%
+                        </TableCell>
+                        <TableCell className="font-mono text-xs">{(a.pass_rate * 100).toFixed(1)}%</TableCell>
+                        <TableCell className="font-mono text-xs">{a.lat_p50_ms.toFixed(1)} ms</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </Card>
+            )}
+          </section>
+
+          <section className="grid gap-6 lg:grid-cols-2">
+            <Card className="border-rule bg-sheet shadow-none">
+              <CardHeader>
+                <div className="flex items-center justify-between gap-2">
+                  <CardTitle className="font-display text-2xl font-normal">Extracted keyterms</CardTitle>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="border-rule-strong bg-sheet"
+                    onClick={() => copyText("kt", "keyterms JSON", JSON.stringify(keyterms.map((k) => k.term), null, 2))}
+                  >
+                    {copied === "kt" ? <Check className="mr-1 size-3.5" /> : <Copy className="mr-1 size-3.5" />}
+                    {copied === "kt" ? "Copied" : "Copy JSON"}
+                  </Button>
+                </div>
+                <CardDescription>
+                  Code-switch tokens and loanwords mined from failing turns (&le;50 limit for saaras:v4).
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="flex flex-wrap gap-1.5">
+                {keyterms.slice(0, 28).map((k) => (
+                  <Badge key={k.term} variant="outline" className="border-rule bg-paper font-mono text-[11.5px] font-normal text-ink">
+                    {k.term} <span className="ml-1.5 text-[10px] text-ink-faint">{k.score.toFixed(1)}</span>
+                  </Badge>
+                ))}
+              </CardContent>
+            </Card>
+
+            <Card className="border-rule bg-sheet shadow-none">
+              <CardHeader>
+                <CardTitle className="font-display text-2xl font-normal">Bayes routing threshold</CardTitle>
+                <CardDescription>
+                  Exact cost cutoff <span className="font-mono">τ* = C_FP / (C_FP + C_FN)</span> balancing false alarms vs missed failures.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                <div>
+                  <div className="mb-3 flex items-center justify-between text-sm">
+                    <span className="text-ink-soft">
+                      Missed-failure cost ratio: <strong className="text-ink">{costFn}:1</strong>
+                    </span>
+                    <span className="font-mono font-medium text-terracotta">τ* = {tau.toFixed(3)}</span>
                   </div>
-
-                  <div className="paper-panel">
-                    <h2 className="mini-head">Test a clip against &tau;* = {tau.toFixed(2)}</h2>
-                    <p className="mini-desc">
-                      Upload an audio file, record live via microphone (local mode), or test any bundled real call.
-                    </p>
-
-                    <div style={{ display: "grid", gap: 9, marginBottom: 12 }}>
-                      <input
-                        className="field"
-                        value={liveText}
-                        onChange={(e) => setLiveText(e.target.value)}
-                        placeholder="Optional transcript"
-                      />
-                      <input
-                        className="field"
-                        value={livePrev}
-                        onChange={(e) => setLivePrev(e.target.value)}
-                        placeholder="Optional previous turn"
-                      />
-                      <select className="field" value={liveLang} onChange={(e) => setLiveLang(e.target.value)}>
-                        <option value="hi-IN">Hindi / Hinglish (hi-IN)</option>
-                        <option value="mr-IN">Marathi (mr-IN)</option>
-                        <option value="en-IN">Indian English (en-IN)</option>
-                      </select>
-                    </div>
-
-                    <label className="dropzone">
-                      <Upload size={17} style={{ color: "#5e5a52", marginBottom: 6 }} />
-                      <div style={{ fontSize: 13, fontWeight: 500 }}>
-                        {liveBusy ? "Analyzing audio..." : "Choose an audio file (.wav, .mp3, .webm)"}
-                      </div>
-                      <div style={{ fontSize: 11.5, color: "#847f75", marginTop: 3 }}>
-                        {liveMode ? "Runs local /api/predict" : "Start locally with: vaanieval serve"}
-                      </div>
-                      <input
-                        type="file"
-                        accept=".wav,.mp3,.m4a,.webm,.ogg,.flac"
-                        style={{ display: "none" }}
-                        onChange={(e) => {
-                          const f = e.target.files?.[0];
-                          if (f) handleFilePredict(f);
-                        }}
-                      />
-                    </label>
-
-                    <div style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap", alignItems: "center" }}>
-                      <button className={`btn sm ${recording ? "primary" : ""}`} onClick={toggleMicRecording}>
-                        {recording ? <Square size={12} /> : <Mic size={12} />}
-                        {recording ? "Stop" : "Record mic"}
-                      </button>
-                      <select
-                        className="field"
-                        style={{ flex: 1, minWidth: 160 }}
-                        value={demoSampleId}
-                        onChange={(e) => setDemoSampleId(e.target.value)}
-                      >
-                        {results
-                          .filter((x) => x.audio_public_url)
-                          .map((x) => (
-                            <option key={x.clip.id} value={x.clip.id}>
-                              {x.clip.id} ({bucketLabel(x.failure_bucket)})
-                            </option>
-                          ))}
-                      </select>
-                      <FillButton variant="solid" className="btn sm" onClick={() => testBundledClip(demoSampleId)}>
-                        Test clip
-                      </FillButton>
-                    </div>
-
-                    {liveErr && <div className="notice">{liveErr}</div>}
-
-                    {liveResult && (
-                      <motion.div
-                        initial={{ opacity: 0, y: 6 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        style={{ marginTop: 18, paddingTop: 14, borderTop: "1px solid var(--line)" }}
-                      >
-                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
-                          <span className={`tag ${actionTone(liveResult.decision.action)}`}>
-                            {liveResult.decision.action}
-                          </span>
-                          <span className="mono" style={{ fontSize: 11, color: "#847f75" }}>
-                            {liveResult.decision.latency_ms} ms · risk {(liveResult.decision.risk_score * 100).toFixed(0)}%
-                          </span>
-                        </div>
-                        {liveResult.clip_ref && (
-                          <div style={{ fontFamily: "var(--serif)", fontSize: 15, marginBottom: 6 }}>
-                            &ldquo;{liveResult.clip_ref}&rdquo;
-                          </div>
-                        )}
-                        <div style={{ fontSize: 12.5, color: "#5e5a52" }}>
-                          {liveResult.decision.reasons.join(" ")}
-                        </div>
-                        {liveResult.decision.suggested_reply && (
-                          <div style={{ fontSize: 12.5, color: "#9a5b06", marginTop: 6 }}>
-                            Suggested reply: &ldquo;{liveResult.decision.suggested_reply}&rdquo;
-                          </div>
-                        )}
-                        {liveResult.audio_url && (
-                          <WaveformPlayer src={liveResult.audio_url} barCount={36} compact />
-                        )}
-                      </motion.div>
-                    )}
+                  <Slider
+                    min={1}
+                    max={8}
+                    step={1}
+                    value={[costFn]}
+                    onValueChange={(vals) => setCostFn(vals[0] ?? 5)}
+                    className="[&_[data-slot=slider-range]]:bg-terracotta [&_[data-slot=slider-thumb]]:border-terracotta"
+                  />
+                </div>
+                <div className="grid grid-cols-3 divide-x divide-rule border-y border-rule">
+                  <div className="py-3 pr-3">
+                    <div className="font-mono text-[10px] text-ink-faint">Fast default</div>
+                    <div className="mt-1 font-mono text-lg text-ink">{routingStats.fastPct.toFixed(0)}%</div>
+                  </div>
+                  <div className="px-3 py-3">
+                    <div className="font-mono text-[10px] text-ink-faint">Escalated</div>
+                    <div className="mt-1 font-mono text-lg text-ink">{routingStats.escalatePct.toFixed(0)}%</div>
+                  </div>
+                  <div className="py-3 pl-3">
+                    <div className="font-mono text-[10px] text-ink-faint">Est. saved</div>
+                    <div className="mt-1 font-mono text-lg text-forest">{routingStats.estSavingsPct.toFixed(1)}%</div>
                   </div>
                 </div>
-              </section>
-            )}
-          </motion.div>
-        </AnimatePresence>
+              </CardContent>
+            </Card>
+          </section>
+
+          {cal && (
+            <section>
+              <h2 className="font-display text-2xl font-normal text-ink">Where vanilla WER lied</h2>
+              <p className="mb-4 mt-1 text-[13.5px] text-ink-soft">
+                Paired-bootstrap ΔAUC ={" "}
+                <span className="font-mono text-ink">
+                  +{cal.delta_auc.delta.toFixed(3)} [{cal.delta_auc.ci_low.toFixed(3)}–{cal.delta_auc.ci_high.toFixed(3)}]
+                </span>{" "}
+                · VaaniEval trap FNR ={" "}
+                <span className="font-mono">{(cal.false_negative_rate_on_traps.vaanieval.rate * 100).toFixed(1)}%</span> vs Vanilla{" "}
+                <span className="font-mono">{(cal.false_negative_rate_on_traps.vanilla_wer.rate * 100).toFixed(1)}%</span>.
+              </p>
+              <Card className="overflow-hidden border-rule bg-sheet shadow-none">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="border-rule hover:bg-transparent">
+                      <TableHead className="font-mono text-[11px] font-medium text-ink-faint">ID</TableHead>
+                      <TableHead className="font-mono text-[11px] font-medium text-ink-faint">Category</TableHead>
+                      <TableHead className="font-mono text-[11px] font-medium text-ink-faint">Reference → Candidate</TableHead>
+                      <TableHead className="font-mono text-[11px] font-medium text-ink-faint">Vanilla</TableHead>
+                      <TableHead className="font-mono text-[11px] font-medium text-ink-faint">Fair</TableHead>
+                      <TableHead className="font-mono text-[11px] font-medium text-ink-faint">Verdict</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {cal.cases
+                      .filter((c) => c.deceptive_pass || c.vaani_pred_bad !== c.vanilla_pred_bad)
+                      .slice(0, 12)
+                      .map((c) => (
+                        <TableRow key={c.id} className="border-rule">
+                          <TableCell className="font-mono text-xs">{c.id}</TableCell>
+                          <TableCell className="font-mono text-xs text-ink-soft">{c.category}</TableCell>
+                          <TableCell>
+                            <div className="text-[13px] text-ink">{c.reference_text}</div>
+                            <div className="text-xs text-ink-soft">→ {c.candidate_text || "(empty drop)"}</div>
+                          </TableCell>
+                          <TableCell className="font-mono text-xs">{(c.vanilla_wer * 100).toFixed(0)}%</TableCell>
+                          <TableCell className="font-mono text-xs">{(c.fair_wer * 100).toFixed(0)}%</TableCell>
+                          <TableCell>
+                            <Badge
+                              variant="outline"
+                              className={
+                                c.vaani_pred_bad
+                                  ? "bg-brick-soft font-mono text-[10px] text-brick border-brick/15"
+                                  : "bg-forest-soft font-mono text-[10px] text-forest border-forest/15"
+                              }
+                            >
+                              {bucketText(c.bucket)}
+                            </Badge>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                  </TableBody>
+                </Table>
+              </Card>
+            </section>
+          )}
+        </TabsContent>
+
+        {/* ================= GUARDRAIL SDK ================= */}
+        <TabsContent value="guardrail" className="mt-0 pt-8">
+          <div className="mb-6">
+            <h1 className="font-display text-3xl font-normal text-ink">VaaniGuard SDK</h1>
+            <p className="mt-1 text-[14px] text-ink-soft">
+              Runs on CPU in parallel with saaras:v4 (p50{" "}
+              <span className="font-mono text-ink">{bench?.p50_ms.toFixed(1) ?? "21.1"} ms</span>) — zero LLM call, zero added latency.
+            </p>
+          </div>
+
+          <div className="grid gap-6 lg:grid-cols-2">
+            <div className="space-y-6">
+              <Card className="border-rule bg-sheet shadow-none">
+                <CardHeader className="pb-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <CardTitle className="font-sans text-sm font-medium">Drop-in Python quickstart</CardTitle>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="border-rule-strong bg-sheet"
+                      onClick={() => copyText("sdk", "SDK snippet", SDK_SNIPPET)}
+                    >
+                      {copied === "sdk" ? <Check className="mr-1 size-3.5" /> : <Copy className="mr-1 size-3.5" />}
+                      {copied === "sdk" ? "Copied" : "Copy"}
+                    </Button>
+                  </div>
+                </CardHeader>
+                <CardContent>
+                  <pre className="overflow-x-auto rounded-lg border border-rule bg-stone/70 p-4 font-mono text-[12px] leading-relaxed text-ink">
+                    {SDK_SNIPPET}
+                  </pre>
+                </CardContent>
+              </Card>
+
+              {ttsAudit.length > 0 && (
+                <Card className="border-rule bg-sheet shadow-none">
+                  <CardHeader className="pb-2">
+                    <CardTitle className="font-sans text-sm font-medium">
+                      Native {ttsAudit[0].model} prompts
+                    </CardTitle>
+                    <CardDescription className="text-xs">
+                      Generated live with {ttsAudit[0].speaker ?? "native voice"} and audited via Fourier SNR.
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="divide-y divide-rule">
+                    {ttsAudit.map((item) => (
+                      <div key={item.slug} className="py-3.5 first:pt-1 last:pb-1">
+                        <div className="mb-1.5 flex items-center justify-between gap-2">
+                          <Badge variant="outline" className={cn("font-mono text-[10px]", actionBadgeClass(item.action))}>
+                            {item.language} · {item.action}
+                          </Badge>
+                          <span className="font-mono text-[11px] text-ink-faint">
+                            {item.spectral.snr_est_db.toFixed(1)} dB · {item.spectral.duration_s.toFixed(1)}s
+                          </span>
+                        </div>
+                        <p className="mb-2 text-[13px] text-ink">&ldquo;{item.text}&rdquo;</p>
+                        <WaveformPlayer src={item.audio_url} barCount={38} compact label={`Play ${item.slug}`} />
+                      </div>
+                    ))}
+                  </CardContent>
+                </Card>
+              )}
+            </div>
+
+            <Card className="paper-grain h-fit border-rule bg-sheet shadow-none">
+              <CardHeader>
+                <CardTitle className="font-display text-2xl font-normal">
+                  Test a clip against τ* = {tau.toFixed(2)}
+                </CardTitle>
+                <CardDescription>
+                  Upload audio, record live via microphone (local mode), or test any bundled real call.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                <Input
+                  value={liveText}
+                  onChange={(e) => setLiveText(e.target.value)}
+                  placeholder="Optional transcript"
+                  className="border-rule-strong bg-sheet"
+                />
+                <Input
+                  value={livePrev}
+                  onChange={(e) => setLivePrev(e.target.value)}
+                  placeholder="Optional previous turn"
+                  className="border-rule-strong bg-sheet"
+                />
+                <select
+                  value={liveLang}
+                  onChange={(e) => setLiveLang(e.target.value)}
+                  className="h-9 w-full rounded-md border border-rule-strong bg-sheet px-3 text-sm text-ink"
+                >
+                  <option value="hi-IN">Hindi / Hinglish (hi-IN)</option>
+                  <option value="mr-IN">Marathi (mr-IN)</option>
+                  <option value="en-IN">Indian English (en-IN)</option>
+                </select>
+
+                <label className="block cursor-pointer rounded-lg border border-dashed border-rule-strong bg-paper px-4 py-6 text-center transition-colors hover:border-ink hover:bg-stone/50">
+                  <Upload className="mx-auto mb-1.5 size-4 text-ink-soft" />
+                  <div className="text-[13px] font-medium text-ink">
+                    {liveBusy ? "Analyzing audio..." : "Choose an audio file (.wav, .mp3, .webm)"}
+                  </div>
+                  <div className="mt-0.5 text-xs text-ink-faint">
+                    {liveMode ? "Runs local /api/predict" : "Start locally with: vaanieval serve"}
+                  </div>
+                  <input
+                    type="file"
+                    accept=".wav,.mp3,.m4a,.webm,.ogg,.flac"
+                    className="hidden"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) handleFilePredict(f);
+                    }}
+                  />
+                </label>
+
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <Button
+                    size="sm"
+                    variant={recording ? "default" : "outline"}
+                    className={recording ? "bg-terracotta text-white" : "border-rule-strong bg-sheet"}
+                    onClick={toggleMicRecording}
+                  >
+                    {recording ? <Square className="mr-1 size-3" /> : <Mic className="mr-1 size-3" />}
+                    {recording ? "Stop" : "Record mic"}
+                  </Button>
+                  <select
+                    value={demoSampleId}
+                    onChange={(e) => setDemoSampleId(e.target.value)}
+                    className="h-8 min-w-[160px] flex-1 rounded-md border border-rule-strong bg-sheet px-2.5 text-xs text-ink"
+                  >
+                    {results
+                      .filter((x) => x.audio_public_url)
+                      .map((x) => (
+                        <option key={x.clip.id} value={x.clip.id}>
+                          {x.clip.id} ({bucketText(x.failure_bucket)})
+                        </option>
+                      ))}
+                  </select>
+                  <Button size="sm" className="bg-ink text-paper hover:bg-terracotta" onClick={() => testBundledClip(demoSampleId)}>
+                    Test clip
+                  </Button>
+                </div>
+
+                {liveErr && (
+                  <p className="rounded-md border-l-2 border-ochre bg-ochre-soft px-3 py-2 text-xs text-ochre">
+                    {liveErr}
+                  </p>
+                )}
+
+                {liveResult && (
+                  <div className="space-y-2 border-t border-rule pt-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <Badge variant="outline" className={cn("font-mono text-[10px]", actionBadgeClass(liveResult.decision.action))}>
+                        {liveResult.decision.action}
+                      </Badge>
+                      <span className="font-mono text-[11px] text-ink-faint">
+                        {liveResult.decision.latency_ms} ms · risk {(liveResult.decision.risk_score * 100).toFixed(0)}%
+                      </span>
+                    </div>
+                    {liveResult.clip_ref && (
+                      <p className="font-display text-[15px] text-ink">&ldquo;{liveResult.clip_ref}&rdquo;</p>
+                    )}
+                    <p className="text-xs text-ink-soft">{liveResult.decision.reasons.join(" ")}</p>
+                    {liveResult.decision.suggested_reply && (
+                      <p className="text-xs text-ochre">
+                        Suggested reply: &ldquo;{liveResult.decision.suggested_reply}&rdquo;
+                      </p>
+                    )}
+                    {liveResult.audio_url && (
+                      <WaveformPlayer src={liveResult.audio_url} barCount={36} compact />
+                    )}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+        </TabsContent>
       </main>
 
-      <footer className="footer">
-        <div className="footer-inner">
+      {/* Editorial footer with HaalChaal-inspired fade-out serif wordmark */}
+      <footer className="mt-auto overflow-hidden border-t border-rule px-4 pt-8 pb-2 sm:px-7">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 text-xs text-ink-faint">
           <span>VaaniEval · MIT License · Sarvam Year-End Hackathon</span>
-          <span className="mono" style={{ fontSize: 11 }}>
+          <span className="font-mono text-[11px]">
             Datasets: sarvamai/indic-diarbench · dianavdavidson/MUCS-Hinglish (CC-BY-4.0)
           </span>
         </div>
+        <div
+          aria-hidden="true"
+          className="fade-wordmark mx-auto mt-3 max-w-6xl select-none text-center font-display text-[clamp(4.2rem,14vw,11rem)] leading-[0.82] font-medium tracking-tighter"
+        >
+          VaaniEval
+        </div>
       </footer>
-    </div>
+    </Tabs>
   );
 }

@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Pause, Play } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 function seededBars(seedStr: string, count: number): number[] {
   let h = 2166136261;
@@ -25,21 +26,18 @@ function formatTime(s: number): string {
   return `${m}:${String(sec).padStart(2, "0")}`;
 }
 
-/**
- * Custom archival WaveformPlayer.
- * Decodes real audio amplitude bars via Web Audio API with click-to-scrub,
- * replacing the default grey browser <audio> chrome.
- */
 export function WaveformPlayer({
   src,
   barCount = 48,
   label,
   compact = false,
+  className,
 }: {
   src: string;
   barCount?: number;
   label?: string;
   compact?: boolean;
+  className?: string;
 }) {
   const audioRef = useRef<HTMLAudioElement>(null);
   const [playing, setPlaying] = useState(false);
@@ -55,7 +53,7 @@ export function WaveformPlayer({
     setDuration(0);
 
     let cancelled = false;
-    const AC = window.AudioContext || (window as any).webkitAudioContext;
+    const AC = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!AC) return;
 
     fetch(src)
@@ -98,11 +96,8 @@ export function WaveformPlayer({
   function toggle() {
     const el = audioRef.current;
     if (!el) return;
-    if (el.paused) {
-      el.play().catch(() => {});
-    } else {
-      el.pause();
-    }
+    if (el.paused) el.play().catch(() => {});
+    else el.pause();
   }
 
   function scrub(e: React.MouseEvent<HTMLDivElement>) {
@@ -117,7 +112,13 @@ export function WaveformPlayer({
   const progress = duration > 0 ? Math.min(1, current / duration) : 0;
 
   return (
-    <div className={`wf-player ${compact ? "wf-compact" : ""}`}>
+    <div
+      className={cn(
+        "grid grid-cols-[auto_minmax(0,1fr)_auto] items-center rounded-lg border border-rule bg-sheet",
+        compact ? "gap-2 px-2 py-1.5" : "gap-3 px-3 py-2",
+        className
+      )}
+    >
       <audio
         ref={audioRef}
         src={src}
@@ -133,15 +134,22 @@ export function WaveformPlayer({
       />
       <button
         type="button"
-        className={`wf-btn ${playing ? "is-playing" : ""}`}
         onClick={toggle}
         aria-label={playing ? "Pause audio" : "Play audio"}
+        className={cn(
+          "flex shrink-0 items-center justify-center rounded-full text-paper transition-colors",
+          playing ? "bg-terracotta" : "bg-ink hover:bg-terracotta",
+          compact ? "size-6" : "size-8"
+        )}
       >
-        {playing ? <Pause size={compact ? 11 : 13} /> : <Play size={compact ? 11 : 13} style={{ marginLeft: 1 }} />}
+        {playing ? (
+          <Pause className={compact ? "size-3" : "size-3.5"} />
+        ) : (
+          <Play className={cn(compact ? "size-3" : "size-3.5", "ml-0.5")} />
+        )}
       </button>
 
       <div
-        className="wf-bars"
         onClick={scrub}
         role="slider"
         aria-label={label || "Audio playback progress"}
@@ -149,20 +157,27 @@ export function WaveformPlayer({
         aria-valuemax={Math.round(duration)}
         aria-valuenow={Math.round(current)}
         tabIndex={0}
+        className={cn(
+          "flex min-w-0 cursor-pointer items-center",
+          compact ? "h-5 gap-[2px]" : "h-7 gap-[2.5px]"
+        )}
       >
         {bars.map((amp, i) => {
           const played = i / Math.max(bars.length - 1, 1) <= progress && current > 0;
           return (
             <span
               key={i}
-              className={`wf-bar ${played ? "played" : ""}`}
+              className={cn(
+                "min-w-[2px] flex-1 rounded-full transition-colors",
+                played ? "bg-terracotta" : "bg-rule-strong/75 hover:bg-ink-faint"
+              )}
               style={{ height: `${Math.round(amp * 100)}%` }}
             />
           );
         })}
       </div>
 
-      <span className="wf-time mono">
+      <span className="hidden whitespace-nowrap font-mono text-[11px] tabular text-ink-faint sm:inline">
         {formatTime(current)} / {formatTime(duration)}
       </span>
     </div>
