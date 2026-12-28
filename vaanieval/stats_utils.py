@@ -248,6 +248,7 @@ def three_state_ci_gate(
         exit_code = 0
         reason = f"Non-inferior (delta {point*100:+.1f} pp, 95% CI [{low*100:.1f}, {high*100:.1f}])."
 
+    est_icc = estimate_icc(delta_vals, groups)
     return {
         "status": status,
         "exit_code": exit_code,
@@ -256,7 +257,8 @@ def three_state_ci_gate(
         "ci_high": high,
         "mcnemar": mc,
         "n_pairs": len(a),
-        "n_eff": effective_sample_size(groups),
+        "estimated_icc": round(est_icc, 4),
+        "n_eff": effective_sample_size(groups, icc=max(est_icc, 0.05)),
         "reason": reason,
     }
 

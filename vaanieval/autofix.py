@@ -2,15 +2,22 @@
 
 from __future__ import annotations
 
-from collections import Counter, defaultdict
+from collections import Counter
 from typing import Any
 
+from vaanieval.prosody import STOPWORDS
 from vaanieval.schemas import AutoFixKeyterm, EvalResult, FailureBucket
+from vaanieval.score import compute_token_diff
 from vaanieval.stats_utils import bayes_cost_threshold, three_state_ci_gate
 
 
 def extract_keyterm_fixes(results: list[EvalResult], max_terms: int = 50) -> list[AutoFixKeyterm]:
-    """Rank domain/code-switch/loanword terms weighted by failures & disagreement."""
+    """Rank domain/code-switch/loanword terms weighted by failures & disagreement.
+
+    Uses dataset keyterms/english_words when present, and automatically falls back
+    to mining substituted/deleted content words from actual ASR token diffs so
+    Auto-Fix works on custom/raw audio datasets too.
+    """
     scores: Counter[str] = Counter()
     fail_hits: Counter[str] = Counter()
     meta: dict[str, tuple[str, str]] = {}
@@ -26,9 +33,26 @@ def extract_keyterm_fixes(results: list[EvalResult], max_terms: int = 50) -> lis
         elif r.clip.cohort_tag == "hinglish_codemix":
             weight = 0.8
 
-        candidates = list(dict.fromkeys([*r.clip.keyterms, *r.clip.english_words]))
+        tagged = list(dict.fromkeys([*r.clip.keyterms, *r.clip.english_words]))
         src = "english_codemix" if "mucs" in r.clip.source_dataset.lower() else "inline_loanword"
-        for term in candidates:
+
+        # Fallback: mine missed/substituted reference tokens directly from ASR diff
+        if not tagged and r.is_failure and r.transcription is not None and not r.transcription.error_type:
+            diff_ops = compute_token_diff(r.clip.reference_text, r.transcription.text)
+            tagged = list(
+                dict.fromkeys(
+                    op["ref"]
+                    for op in diff_ops
+                    if op["op"] in ("sub", "del")
+                    and op["ref"]
+                    and len(op["ref"]) >= 3
+                    and not op["ref"].isdigit()
+                    and op["ref"].lower() not in STOPWORDS
+                )
+            )
+            src = "asr_diff_miss"
+
+        for term in tagged:
             t = term.strip()
             if len(t) < 2 or len(t) > 32:
                 continue

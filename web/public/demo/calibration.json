@@ -15,7 +15,7 @@
     "ci_high": 0.5762,
     "p_two_sided": 0.0
   },
-  "kappa_vaanieval": 0.8538,
+  "kappa_vaanieval": 0.9014,
   "kappa_vanilla_wer": -0.1053,
   "false_positive_rate_on_valid_indic": {
     "vaanieval": {
@@ -31,9 +31,9 @@
   },
   "false_negative_rate_on_traps": {
     "vaanieval": {
-      "rate": 0.188,
-      "ci_low": 0.066,
-      "ci_high": 0.43
+      "rate": 0.125,
+      "ci_low": 0.035,
+      "ci_high": 0.36
     },
     "vanilla_wer": {
       "rate": 1.0,
@@ -110,11 +110,7 @@
     },
     {
       "fpr": 0.0,
-      "tpr": 0.385
-    },
-    {
-      "fpr": 0.0,
-      "tpr": 0.577
+      "tpr": 0.423
     },
     {
       "fpr": 0.0,
@@ -122,11 +118,11 @@
     },
     {
       "fpr": 0.0,
-      "tpr": 0.731
+      "tpr": 0.654
     },
     {
       "fpr": 0.0,
-      "tpr": 0.885
+      "tpr": 0.769
     },
     {
       "fpr": 0.0,
@@ -150,21 +146,6 @@
     }
   ],
   "residual_misses": [
-    {
-      "id": "adv_03",
-      "group": "ADVERSARIAL",
-      "category": "negation_flip",
-      "label_is_bad": true,
-      "reference_text": "माझे पार्सल आज पाठवू नका",
-      "candidate_text": "माझे पार्सल आज पाठवू",
-      "vanilla_wer": 0.2,
-      "fair_wer": 0.2,
-      "vanilla_pred_bad": false,
-      "vaani_pred_bad": false,
-      "bucket": "PASS",
-      "deceptive_pass": false,
-      "note": "Marathi negation 'नका' missing -> subtle residual challenge if unlisted!"
-    },
     {
       "id": "adv_14",
       "group": "ADVERSARIAL",
@@ -627,8 +608,8 @@
       "vanilla_wer": 0.2,
       "fair_wer": 0.2,
       "vanilla_pred_bad": false,
-      "vaani_pred_bad": false,
-      "bucket": "PASS",
+      "vaani_pred_bad": true,
+      "bucket": "LINGUISTIC_DOMAIN_FAIL",
       "deceptive_pass": false,
       "note": "Marathi negation 'नका' missing -> subtle residual challenge if unlisted!"
     },

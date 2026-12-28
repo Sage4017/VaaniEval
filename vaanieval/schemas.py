@@ -116,6 +116,8 @@ class EvalResult(BaseModel):
     deceptive_pass: bool = False
     disagreement_score: float = 0.0
     triage_score: float = 0.0
+    guard_risk: Optional[float] = None
+    guard_action: Optional[str] = None
     reasons: list[str] = Field(default_factory=list)
     recommended_fix: str = ""
     spectrogram_file: Optional[str] = None

@@ -36,6 +36,7 @@ def main() -> None:
     top_set = set(run["top_triage_ids"])
     copied = 0
     first_wav: Path | None = None
+    guard = VaaniGuard.from_bundle("models")
     for r in run["results"]:
         src = r["clip"].get("audio_path")
         if not src or not Path(src).exists():
@@ -51,6 +52,15 @@ def main() -> None:
         png = demo / "spectrograms" / f"{r['clip']['id']}.png"
         if png.exists():
             r["spectrogram_file"] = png.name
+        if r.get("spectral"):
+            from vaanieval.schemas import ProsodyFeatures, SpectralFeatures
+            spec_obj = SpectralFeatures(**r["spectral"])
+            pros_obj = ProsodyFeatures(**r["prosody"]) if r.get("prosody") else ProsodyFeatures(
+                speaker_median_f0_hz=0.0, f0_terminal_slope_st_s=0.0, f0_end_to_median_st=0.0, tail_energy_slope_db_s=0.0, voicing_confidence=0.0
+            )
+            dec = guard._decide_from_features(spec_obj, pros_obj, text=(r.get("transcription") or {}).get("text", ""), language=r["clip"].get("language", "hi-IN"))
+            r["guard_risk"] = dec.risk_score
+            r["guard_action"] = dec.action.value
 
     # Also ensure every existing spectrogram PNG is referenced cleanly
     (demo / "run.json").write_text(json.dumps(run, indent=2, ensure_ascii=False), encoding="utf-8")

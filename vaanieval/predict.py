@@ -261,11 +261,36 @@ def train_acoustic_risk_model(
 
     final_pipe = _build_lr(0.5)
     final_pipe.fit(X, y)
-    z_all = final_pipe.named_steps["scaler"].transform(X)
+    scaler = final_pipe.named_steps["scaler"]
+    base_clf = final_pipe.named_steps["clf"]
+    z_all = scaler.transform(X)
     ood = LedoitWolf().fit(z_all)
-    joblib.dump({"pipeline": final_pipe, "ood": ood, "features": SPECTRAL_FEATURE_NAMES, "label_source": label_source}, str(out / "failure_predictor.joblib"))
 
-    coefs = final_pipe.named_steps["clf"].coef_[0]
+    # Apply Platt sigmoid calibration when class counts support CV folds
+    min_class = int(min(np.sum(y == 0), np.sum(y == 1)))
+    deployed_model: Any = final_pipe
+    platt_calibrated = False
+    if min_class >= 3:
+        cal_cv = min(3, min_class)
+        cal = CalibratedClassifierCV(estimator=_build_lr(0.5), method="sigmoid", cv=cal_cv)
+        cal.fit(X, y)
+        deployed_model = cal
+        platt_calibrated = True
+
+    joblib.dump(
+        {
+            "pipeline": deployed_model,
+            "scaler": scaler,
+            "base_clf": base_clf,
+            "ood": ood,
+            "features": SPECTRAL_FEATURE_NAMES,
+            "label_source": label_source,
+            "platt_calibrated": platt_calibrated,
+        },
+        str(out / "failure_predictor.joblib"),
+    )
+
+    coefs = base_clf.coef_[0]
     feat_weights = [
         {"feature": name, "coef": round(float(c), 3), "abs_coef": round(abs(float(c)), 3)}
         for name, c in sorted(zip(SPECTRAL_FEATURE_NAMES, coefs), key=lambda x: abs(x[1]), reverse=True)

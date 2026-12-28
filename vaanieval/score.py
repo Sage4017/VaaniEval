@@ -59,8 +59,8 @@ _WORD_DIGITS = {
 
 _NEGATION_TOKENS = {
     "not", "no", "never", "dont", "don't", "cannot", "cant", "can't", "without", "stop", "avoid",
-    "nahi", "nahin", "nai", "mat", "na", "bina", "nako", "naahi",
-    "नहीं", "नहि", "मत", "ना", "बिना", "नाही", "नको", "नसतो", "नसते", "नसेल",
+    "nahi", "nahin", "nai", "mat", "na", "bina", "nako", "naka", "naahi",
+    "नहीं", "नहि", "मत", "ना", "बिना", "नाही", "नको", "नका", "नसतो", "नसते", "नसेल",
 }
 
 _UNIT_MAP = {
@@ -152,15 +152,15 @@ def extract_numbers(tokens: list[str]) -> list[str]:
 
 
 def has_negation(text: str) -> bool:
-    """Detect negation/polarity markers across Hindi, Marathi, Hinglish & English."""
-    raw_toks = set(normalize_vanilla(text))
-    if raw_toks & _NEGATION_TOKENS:
+    """Detect negation/polarity markers strictly on whole-word boundaries (no Devanagari substring FPs)."""
+    clean = unicodedata.normalize("NFC", strip_inline_gloss(text or ""))
+    clean = clean.replace("\u200d", "").replace("\u200c", "").replace("\u093c", "")
+    # Split on whitespace & punctuation while preserving Devanagari matras inside each word
+    tokens = [tok.lower() for tok in re.split(r"[\s,।?!.\-\"'()]+", clean) if tok]
+    if set(tokens) & _NEGATION_TOKENS:
         return True
-    # Catch Devanagari negation tokens directly
-    for t in _NEGATION_TOKENS:
-        if any("\u0900" <= c <= "\u097F" for c in t) and t in (text or ""):
-            return True
-    return False
+    raw_toks = set(normalize_vanilla(text))
+    return bool(raw_toks & _NEGATION_TOKENS)
 
 
 def compute_token_diff(ref_text: str, hyp_text: str) -> list[dict[str, str]]:

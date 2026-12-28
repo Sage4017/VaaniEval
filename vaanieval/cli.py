@@ -11,7 +11,7 @@ from vaanieval.adapters.sarvam import SarvamClient, SarvamSTTAdapter
 from vaanieval.autofix import compare_paired_runs, extract_keyterm_fixes
 from vaanieval.cache import APICache
 from vaanieval.calibrate import run_calibration
-from vaanieval.datasets_loader import fetch_indic_diarbench_slice, fetch_mucs_hinglish_slice, load_manifest, save_manifest
+from vaanieval.datasets_loader import fetch_indic_diarbench_slice, fetch_mucs_hinglish_slice, load_custom_clips, load_manifest, save_manifest
 from vaanieval.guard import VaaniGuard, benchmark_guard_latency
 from vaanieval.predict import train_acoustic_risk_model
 from vaanieval.report import render_html_report
@@ -32,6 +32,11 @@ def _cmd_fetch(args: argparse.Namespace) -> int:
     )
     if not args.skip_mucs:
         recs.extend(fetch_mucs_hinglish_slice(max_clips=args.mucs))
+    if args.custom_dir:
+        custom_recs = load_custom_clips(args.custom_dir)
+        if custom_recs:
+            recs.extend(custom_recs)
+            print(f"Included {len(custom_recs)} custom clips from {args.custom_dir}")
     path = save_manifest(recs, args.out)
     print(f"Saved {len(recs)} real CC-BY-4.0 clips -> {path}")
     return 0
@@ -190,6 +195,7 @@ def main() -> None:
     pf.add_argument("--statements", type=int, default=18)
     pf.add_argument("--mucs", type=int, default=16)
     pf.add_argument("--skip-mucs", action="store_true")
+    pf.add_argument("--custom-dir", default="data/custom")
     pf.add_argument("--out", default="data/manifest.jsonl")
     pf.set_defaults(func=_cmd_fetch)
 
@@ -211,7 +217,7 @@ def main() -> None:
     pc.add_argument("--out", default="runs/calibration.json")
     pc.set_defaults(func=_cmd_calibrate)
 
-    pt = sub.add_parser("train-predictor", help="Train leak-free ML risk model + 3-way prosody ablation")
+    pt = sub.add_parser("train-predictor", aliases=["train"], help="Train leak-free ML risk model + 3-way prosody ablation")
     pt.add_argument("--run", default="runs/baseline.json")
     pt.add_argument("--out", default="models")
     pt.set_defaults(func=_cmd_train)

@@ -138,6 +138,8 @@ export default function App() {
   const [judgeStab, setJudgeStab] = useState<JudgeStabilityReport | null>(null);
   const [ttsAudit, setTtsAudit] = useState<TtsAuditItem[]>([]);
   const [liveMode, setLiveMode] = useState(false);
+  const [availableRuns, setAvailableRuns] = useState<{ id: string; n?: number }[]>([]);
+  const [activeRunId, setActiveRunId] = useState<string>("demo");
 
   // API Traces table filters
   const [search, setSearch] = useState("");
@@ -187,7 +189,8 @@ export default function App() {
       fetch("/demo/judge_stability.json").then((r) => (r.ok ? r.json() : null)),
       fetch("/demo/tts_audit.json").then((r) => (r.ok ? r.json() : [])),
       fetch("/api/health").then((r) => (r.ok ? r.json() : null)).catch(() => null),
-    ]).then(([rData, cData, mData, kData, bData, taData, jsData, ttsData, health]) => {
+      fetch("/api/runs").then((r) => (r.ok ? r.json() : null)).catch(() => null),
+    ]).then(([rData, cData, mData, kData, bData, taData, jsData, ttsData, health, runsList]) => {
       setRun(rData);
       setCal(cData);
       setCard(mData);
@@ -197,6 +200,9 @@ export default function App() {
       setJudgeStab(jsData);
       setTtsAudit(Array.isArray(ttsData) ? ttsData : []);
       setLiveMode(Boolean(health && health.mode === "live"));
+      if (runsList && Array.isArray(runsList.runs)) {
+        setAvailableRuns(runsList.runs.filter((x: { n?: number }) => typeof x.n === "number"));
+      }
       const firstPlayable = (rData?.results ?? []).find((x: EvalResult) => x.audio_public_url);
       if (firstPlayable) setDemoSampleId(firstPlayable.clip.id);
       if (rData?.top_triage_ids?.[0]) setSelectedId(rData.top_triage_ids[0]);
@@ -241,9 +247,31 @@ export default function App() {
 
   const tau = 1 / (1 + costFn);
 
+  async function switchLiveRun(runId: string) {
+    setActiveRunId(runId);
+    const url = runId === "demo" ? "/demo/run.json" : `/api/runs/${encodeURIComponent(runId)}`;
+    try {
+      const resp = await fetch(url);
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const payload: RunPayload = await resp.json();
+      setRun(payload);
+      if (payload.top_triage_ids?.[0]) setSelectedId(payload.top_triage_ids[0]);
+      else if (payload.results?.[0]) setSelectedId(payload.results[0].clip.id);
+      toast.success(`Loaded run: ${runId}`);
+    } catch {
+      toast.error(`Failed to load run: ${runId}`);
+    }
+  }
+
   const routingStats = useMemo(() => {
     if (!results.length) return { fastPct: 0, escalatePct: 0, estSavingsPct: 0 };
-    const escalated = results.filter((r) => Math.min(0.99, Math.max(0.02, r.triage_score * 0.7)) >= tau).length;
+    const escalated = results.filter((r) => {
+      const risk =
+        typeof r.guard_risk === "number"
+          ? r.guard_risk
+          : Math.min(0.99, Math.max(0.02, r.triage_score * 0.7));
+      return risk >= tau;
+    }).length;
     const fastPct = ((results.length - escalated) / results.length) * 100;
     const estCost = (fastPct / 100) * 1.0 + (escalated / results.length) * 1.45;
     return { fastPct, escalatePct: 100 - fastPct, estSavingsPct: ((1.45 - estCost) / 1.45) * 100 };
@@ -315,11 +343,17 @@ export default function App() {
   function testBundledClip(clipId: string) {
     const r = results.find((x) => x.clip.id === clipId);
     if (!r || !r.spectral) return;
-    const prob = Math.min(0.99, Math.max(0.02, r.triage_score * 0.72));
+    const prob =
+      typeof r.guard_risk === "number"
+        ? r.guard_risk
+        : Math.min(0.99, Math.max(0.02, r.triage_score * 0.72));
     const qProb = r.question_prob ?? 0.25;
-    let action: "PROCEED" | "CONFIRM" | "RETRY" = "PROCEED";
+    let action: "PROCEED" | "CONFIRM" | "RETRY" | "ESCALATE" = "PROCEED";
     let reply = "";
-    if (prob >= Math.max(tau + 0.25, 0.55) || r.spectral.snr_est_db < 10) {
+    if (r.guard_action === "ESCALATE") {
+      action = "ESCALATE";
+      reply = "Main aapko abhi ek team member se connect kar raha hoon.";
+    } else if (prob >= Math.max(tau + 0.25, 0.55) || r.spectral.snr_est_db < 6) {
       action = "RETRY";
       reply =
         ttsAudit.find((t) => t.language === r.clip.language && t.action === "RETRY")?.text ??
@@ -559,9 +593,26 @@ export default function App() {
                     </p>
                   </div>
                 </div>
-                <Badge variant="outline" className="border-rule bg-stone font-mono text-[11px] text-ink-soft">
-                  n_eff = {run?.summary.n_eff ?? "—"}
-                </Badge>
+                <div className="flex items-center gap-2">
+                  {liveMode && availableRuns.length > 0 && (
+                    <select
+                      value={activeRunId}
+                      onChange={(e) => switchLiveRun(e.target.value)}
+                      aria-label="Select evaluation run"
+                      className="h-8 rounded-md border border-rule bg-paper px-2 font-mono text-[11px] text-ink"
+                    >
+                      <option value="demo">demo (bundled)</option>
+                      {availableRuns.map((item) => (
+                        <option key={item.id} value={item.id}>
+                          {item.id} ({item.n})
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                  <Badge variant="outline" className="border-rule bg-stone font-mono text-[11px] text-ink-soft">
+                    n_eff = {run?.summary.n_eff ?? "—"}
+                  </Badge>
+                </div>
               </div>
 
               {/* Search + Filter dropdown bar matching PaceUI API Traces screenshot */}

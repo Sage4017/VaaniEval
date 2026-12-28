@@ -81,6 +81,8 @@ export interface EvalResult {
   is_failure: boolean;
   deceptive_pass: boolean;
   triage_score: number;
+  guard_risk?: number | null;
+  guard_action?: string | null;
   reasons: string[];
   recommended_fix: string;
   spectrogram_file?: string | null;

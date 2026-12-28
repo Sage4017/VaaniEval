@@ -19,8 +19,8 @@ import joblib
 import numpy as np
 from scipy.stats import chi2
 
-from vaanieval.prosody import extract_prosody_features, heuristic_question_prob
-from vaanieval.schemas import FailureBucket, GuardAction, GuardDecision, SpectralFeatures
+from vaanieval.prosody import extract_context_features, extract_prosody_features, heuristic_question_prob
+from vaanieval.schemas import FailureBucket, GuardAction, GuardDecision, ProsodyFeatures, SpectralFeatures
 from vaanieval.spectral import SPECTRAL_FEATURE_NAMES, analyze_spectral, features_to_vector, load_audio_mono_16k
 from vaanieval.stats_utils import bayes_cost_threshold
 
@@ -63,6 +63,8 @@ class VaaniGuard:
         self,
         model_pipeline: Any = None,
         ood_detector: Any = None,
+        scaler: Any = None,
+        base_clf: Any = None,
         cost_fn: float = 5.0,
         cost_fp: float = 1.0,
         ood_alpha: float = 0.99,
@@ -70,6 +72,8 @@ class VaaniGuard:
     ) -> None:
         self.model = model_pipeline
         self.ood = ood_detector
+        self.scaler = scaler
+        self.base_clf = base_clf
         self.cost_fn = float(cost_fn)
         self.cost_fp = float(cost_fp)
         self.threshold = bayes_cost_threshold(c_fn=self.cost_fn, c_fp=self.cost_fp)
@@ -86,6 +90,8 @@ class VaaniGuard:
         return cls(
             model_pipeline=payload.get("pipeline"),
             ood_detector=payload.get("ood"),
+            scaler=payload.get("scaler"),
+            base_clf=payload.get("base_clf"),
             cost_fn=cost_fn,
             cost_fp=cost_fp,
         )
@@ -110,25 +116,21 @@ class VaaniGuard:
             reasons.append(f"Mic clipping ({f.clipping_ratio*100:.2f}% samples)")
         return (float(np.clip(score, 0.01, 0.99)), reasons[:2])
 
-    def check_waveform(
+    def _decide_from_features(
         self,
-        y: np.ndarray,
-        sr: int,
+        spec: SpectralFeatures,
+        pros: ProsodyFeatures,
         text: str = "",
-        prev_turn: str = "",
         language: Optional[str] = None,
         cost_fn: Optional[float] = None,
         cost_fp: Optional[float] = None,
+        elapsed_ms: float = 0.0,
     ) -> GuardDecision:
-        t0 = time.perf_counter()
         lang = language or self.language
         thr = self.threshold if (cost_fn is None and cost_fp is None) else bayes_cost_threshold(
             self.cost_fn if cost_fn is None else cost_fn,
             self.cost_fp if cost_fp is None else cost_fp,
         )
-
-        spec = analyze_spectral(y, sr)
-        pros = extract_prosody_features(y, sr, text=text, prev_turn_text=prev_turn, tail_seconds=1.0)
         q_prob = heuristic_question_prob(pros)
 
         x = features_to_vector(spec).reshape(1, -1)
@@ -139,8 +141,9 @@ class VaaniGuard:
         if self.model is not None:
             prob = float(self.model.predict_proba(x)[0, 1])
             try:
-                scaler = self.model.named_steps.get("scaler")
-                clf = self.model.named_steps.get("clf")
+                named = getattr(self.model, "named_steps", {})
+                scaler = self.scaler or named.get("scaler")
+                clf = self.base_clf or named.get("clf")
                 if scaler is not None and clf is not None and hasattr(clf, "coef_"):
                     z = scaler.transform(x)[0]
                     contrib = clf.coef_[0] * z
@@ -187,7 +190,6 @@ class VaaniGuard:
                 reasons.append(f"Clean audio (SNR ~{spec.snr_est_db:.1f} dB, risk {prob*100:.0f}%).")
             reply = ""
 
-        elapsed_ms = (time.perf_counter() - t0) * 1000.0
         return GuardDecision(
             action=action,
             risk_score=round(prob, 4),
@@ -200,6 +202,30 @@ class VaaniGuard:
             reasons=reasons[:3],
             suggested_reply=reply,
             language=lang,
+        )
+
+    def check_waveform(
+        self,
+        y: np.ndarray,
+        sr: int,
+        text: str = "",
+        prev_turn: str = "",
+        language: Optional[str] = None,
+        cost_fn: Optional[float] = None,
+        cost_fp: Optional[float] = None,
+    ) -> GuardDecision:
+        t0 = time.perf_counter()
+        spec = analyze_spectral(y, sr)
+        pros = extract_prosody_features(y, sr, text=text, prev_turn_text=prev_turn, tail_seconds=1.0)
+        elapsed_ms = (time.perf_counter() - t0) * 1000.0
+        return self._decide_from_features(
+            spec,
+            pros,
+            text=text,
+            language=language,
+            cost_fn=cost_fn,
+            cost_fp=cost_fp,
+            elapsed_ms=elapsed_ms,
         )
 
     def check(
@@ -219,14 +245,28 @@ class VaaniGuard:
         prev_turn: str = "",
         language: Optional[str] = None,
     ) -> tuple[str, GuardDecision]:
-        """Run Fourier+ML risk check in parallel with STT -> ~0 ms net added latency."""
+        """Run Fourier+F0 once in parallel with STT, then refine text cues in <0.1ms."""
         y, sr = load_audio_mono_16k(wav_path)
         loop = asyncio.get_running_loop()
-        guard_task = loop.run_in_executor(None, lambda: self.check_waveform(y, sr, text="", prev_turn=prev_turn, language=language))
-        text, decision = await asyncio.gather(stt_coro, guard_task)
+
+        def _extract_audio() -> tuple[SpectralFeatures, ProsodyFeatures, float]:
+            t0 = time.perf_counter()
+            s = analyze_spectral(y, sr)
+            p = extract_prosody_features(y, sr, text="", prev_turn_text=prev_turn, tail_seconds=1.0)
+            return s, p, (time.perf_counter() - t0) * 1000.0
+
+        audio_task = loop.run_in_executor(None, _extract_audio)
+        text, (spec, pros, audio_ms) = await asyncio.gather(stt_coro, audio_task)
         if text:
-            # Tiny <1ms text+prev_turn refinement once transcript arrives
-            decision = self.check_waveform(y, sr, text=text, prev_turn=prev_turn, language=language)
+            ctx = extract_context_features(text, prev_turn, allow_punctuation=False)
+            pros = pros.model_copy(
+                update={
+                    "has_q_marker": bool(ctx["has_q_marker"]),
+                    "prev_turn_echo_overlap": float(ctx["prev_turn_echo_overlap"]),
+                    "prev_turn_was_question": bool(ctx["prev_turn_was_question"]),
+                }
+            )
+        decision = self._decide_from_features(spec, pros, text=text, language=language, elapsed_ms=audio_ms)
         return text, decision
 
 

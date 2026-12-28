@@ -182,3 +182,90 @@ def test_server_path_traversal_guard(tmp_path: Path):
     assert _safe_resolve_under(tmp_path, "../secret.env") is None
     assert _safe_resolve_under(tmp_path, "sub/ok.json") is None
     assert _safe_resolve_under(tmp_path, "..\\secret.env") is None
+
+
+def test_devanagari_negation_no_substring_false_positives_and_marathi_naka():
+    from vaanieval.score import has_negation
+
+    # Ordinary Hindi/Marathi words containing 'ना' or 'मत' substrings MUST NOT trigger negation
+    for benign in ["खाना तैयार है", "नानी घर आईं", "आना जल्दी", "मतलब क्या है", "इसकी कीमत 500 है"]:
+        assert has_negation(benign) is False, f"False negation positive on: {benign}"
+
+    # Real Marathi 'नका' and Hindi 'मत'/'नहीं' MUST trigger negation
+    assert has_negation("माझे पार्सल आज पाठवू नका") is True
+    assert has_negation("order cancel mat karo") is True
+    res = score_pair("माझे पार्सल आज पाठवू नका", "माझे पार्सल आज पाठवू")
+    assert res["negation_mismatch"] is True
+    assert res["is_failure"] is True
+
+
+def test_autofix_mines_asr_diff_when_no_metadata_keyterms():
+    r = EvalResult(
+        clip=ClipRecord(
+            id="custom_01",
+            source_dataset="custom/phone_field",
+            group_id="custom:spk1",
+            reference_text="doctor ne raat ko Dolo 650 aur Crocin lene ko kaha",
+        ),
+        transcription=TranscriptionResult(
+            provider="sarvam",
+            model="saaras:v4",
+            text="doctor ne raat ko Dolon 650 aur Crossing lene ko kaha",
+        ),
+        failure_bucket=FailureBucket.LINGUISTIC_DOMAIN_FAIL,
+        is_failure=True,
+    )
+    kts = extract_keyterm_fixes([r], max_terms=10)
+    terms = [k.term for k in kts]
+    assert "dolo" in terms
+    assert "crocin" in terms
+    assert all(k.source == "asr_diff_miss" for k in kts)
+
+
+def test_load_custom_clips_sidecar_and_metadata_posix(tmp_path: Path):
+    import numpy as np
+    import soundfile as sf
+    from vaanieval.datasets_loader import load_custom_clips
+
+    wav1 = tmp_path / "fan_call.wav"
+    sf.write(str(wav1), np.zeros(8000, dtype=np.float32), 16000)
+    (tmp_path / "fan_call.txt").write_text("refund approved?", encoding="utf-8")
+
+    wav2 = tmp_path / "street_call.wav"
+    sf.write(str(wav2), np.zeros(8000, dtype=np.float32), 16000)
+    (tmp_path / "metadata.jsonl").write_text(
+        '{"file": "street_call.wav", "reference_text": "cancel mat karo", "language": "hi-IN", "speaker_id": "rishi"}\n',
+        encoding="utf-8",
+    )
+
+    recs = load_custom_clips(tmp_path)
+    assert len(recs) == 2
+    by_id = {r.id: r for r in recs}
+    assert by_id["custom_fan_call"].is_question is True
+    assert by_id["custom_street_call"].reference_text == "cancel mat karo"
+    assert all("\\" not in (r.audio_path or "") for r in recs)
+
+
+def test_guard_parallel_runs_spectral_only_once(tmp_path: Path):
+    import asyncio
+    import numpy as np
+    import soundfile as sf
+    from vaanieval.guard import VaaniGuard
+    from vaanieval.spectral import analyze_spectral as real_analyze
+
+    wav = tmp_path / "clip.wav"
+    t = np.linspace(0, 1.0, 16000, endpoint=False)
+    sf.write(str(wav), (0.2 * np.sin(2 * np.pi * 220 * t)).astype(np.float32), 16000)
+
+    guard = VaaniGuard(model_pipeline=None)
+
+    async def fake_stt() -> str:
+        await asyncio.sleep(0.01)
+        return "refund approved"
+
+    with patch("vaanieval.guard.analyze_spectral", wraps=real_analyze) as spy:
+        txt, decision = asyncio.run(guard.check_parallel_with_stt(wav, fake_stt(), prev_turn="Refund was processed."))
+    assert txt == "refund approved"
+    assert spy.call_count == 1
+    assert decision.action.value in ("PROCEED", "CONFIRM", "RETRY", "ESCALATE")
+

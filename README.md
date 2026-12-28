@@ -14,7 +14,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-0B0C0E.svg?style=flat-square)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11+-2F81F7.svg?style=flat-square)](pyproject.toml)
-[![Tests](https://img.shields.io/badge/pytest-13%2F13%20passed-22C55E.svg?style=flat-square)](tests/)
+[![Tests](https://img.shields.io/badge/pytest-17%2F17%20passed-22C55E.svg?style=flat-square)](tests/)
 [![Datasets: CC-BY-4.0](https://img.shields.io/badge/Datasets-CC--BY--4.0-64748B.svg?style=flat-square)](#datasets--reproducibility)
 [![Track: Open Initiative](https://img.shields.io/badge/Sarvam%20Hackathon-Open%20Initiative-0B0C0E.svg?style=flat-square)](#license--attribution)
 
@@ -85,8 +85,8 @@ Every figure below comes directly from live runs across **4 Sarvam AI APIs** (`s
 | **5-Bucket Failure Triage** | `PASS` **60** · `ACOUSTIC_FAIL` **36** · `LINGUISTIC_DOMAIN_FAIL` **27** · `PROSODY_FLIP` **8** · `HARMLESS_DRIFT` **1** | All 5 buckets active on real `saaras:v4` output punctuation |
 | **Overall Failure Rate** | **53.8%** `[95% Wilson CI: 45.3–62.1%]` | Driven largely by `MUCS-Hinglish` script mismatch in `transcribe` mode |
 | **Cohort EB Fail Rates** | Hindi `?` **42.3%** (`n=24`) · Hindi `.` **35.2%** (`n=28`) · Marathi `?` **45.2%** (`n=24`) · Marathi `.` **56.3%** (`n=28`) · Hinglish **87.8%** (`n=28`) | Balanced Hindi & Marathi `?` turns (`24` each) |
-| **Meta-Calibration (`42` traps)** | **VaaniEval `AUC = 0.994`** vs Vanilla WER `0.612` | Paired-bootstrap `ΔAUC = +0.382 [0.224–0.576]` · `κ = 0.854` vs `-0.105` |
-| **Trap FNR / Valid-Indic FPR** | VaaniEval **18.8% / 0.0%** vs Vanilla WER **100.0% / 50.0%** | Eliminates false alarms on spoken numerals & Hinglish |
+| **Meta-Calibration (`42` traps)** | **VaaniEval `AUC = 0.994`** vs Vanilla WER `0.612` | Paired-bootstrap `ΔAUC = +0.382 [0.224–0.576]` · `κ = 0.901` vs `-0.105` |
+| **Trap FNR / Valid-Indic FPR** | VaaniEval **12.5% / 0.0%** vs Vanilla WER **100.0% / 50.0%** | Eliminates false alarms on spoken numerals & Hinglish |
 | **`saaras:v4` STT Latency** | **`p50 = 264.9 ms`** · `p90 = 358.4 ms` · `p95 = 447.7 ms` | `p99` suppressed per policy (`n < 300`) |
 | **`VaaniGuard` CPU Latency** | **`p50 = 21.1 ms`** · `p95 = 22.7 ms` · `max = 26.1 ms` | `40` benchmark runs · **12.5× faster than STT** |
 
@@ -164,7 +164,7 @@ For zero net latency overhead, run it concurrently with STT via `await guard.che
 ## Quickstart
 
 ```bash
-# 1. Install Python package & run offline verification suite (13 tests)
+# 1. Install Python package & run offline verification suite (17 tests)
 pip install -e ".[dev]"
 pytest -q
 

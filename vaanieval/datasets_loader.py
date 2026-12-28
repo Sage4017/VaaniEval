@@ -172,7 +172,7 @@ def fetch_indic_diarbench_slice(
                         id=clip_id,
                         source_dataset="sarvamai/indic-diarbench",
                         group_id=f"{rec_id}:{seg.get('speaker_id', 'SPK')}",
-                        audio_path=str(wav_path),
+                        audio_path=wav_path.as_posix(),
                         language=lang_code,
                         cohort_tag=f"{lang.lower()}_{'question' if is_q else 'statement'}",
                         reference_text=txt,
@@ -255,12 +255,86 @@ def fetch_mucs_hinglish_slice(
     return records
 
 
+def load_custom_clips(custom_dir: str | Path = "data/custom") -> list[ClipRecord]:
+    """Load real custom/phone audio clips from data/custom/.
+
+    Supports:
+    - Optional metadata.jsonl with fields {file|audio_path, reference_text, language, prev_turn_text, speaker_id, is_question, cohort_tag}
+    - Or bare .wav/.mp3/.m4a/.webm/.ogg/.flac files with optional matching <stem>.txt reference sidecars.
+    """
+    base = Path(custom_dir)
+    if not base.exists():
+        return []
+
+    audio_exts = {".wav", ".mp3", ".m4a", ".webm", ".ogg", ".flac"}
+    records: list[ClipRecord] = []
+    seen: set[str] = set()
+
+    meta_file = base / "metadata.jsonl"
+    if meta_file.exists():
+        for idx, raw_line in enumerate(meta_file.read_text(encoding="utf-8").splitlines()):
+            line = raw_line.strip()
+            if not line:
+                continue
+            item = json.loads(line)
+            rel = item.get("file") or item.get("audio_path") or ""
+            ap = (base / rel) if rel and not Path(rel).is_absolute() else Path(rel)
+            if not ap.exists() or ap.suffix.lower() not in audio_exts:
+                continue
+            cid = str(item.get("id") or f"custom_{ap.stem}")
+            seen.add(ap.resolve().as_posix())
+            ref = str(item.get("reference_text", "")).strip()
+            is_q = item.get("is_question")
+            if is_q is None and ref:
+                is_q = ("?" in ref)
+            records.append(
+                ClipRecord(
+                    id=cid,
+                    source_dataset="custom/phone_field",
+                    group_id=f"custom:{item.get('speaker_id') or 'speaker_1'}",
+                    audio_path=ap.as_posix(),
+                    language=str(item.get("language") or "hi-IN"),
+                    cohort_tag=str(item.get("cohort_tag") or "custom_noisy_phone"),
+                    reference_text=ref,
+                    prev_turn_text=str(item.get("prev_turn_text") or ""),
+                    speaker_id=str(item.get("speaker_id") or f"custom_spk_{idx}"),
+                    is_question=is_q,
+                    dataset_type="custom_real_phone",
+                )
+            )
+
+    for ap in sorted(base.iterdir()):
+        if not ap.is_file() or ap.suffix.lower() not in audio_exts:
+            continue
+        if ap.resolve().as_posix() in seen:
+            continue
+        txt_sidecar = ap.with_suffix(".txt")
+        ref = txt_sidecar.read_text(encoding="utf-8").strip() if txt_sidecar.exists() else ""
+        records.append(
+            ClipRecord(
+                id=f"custom_{ap.stem}",
+                source_dataset="custom/phone_field",
+                group_id="custom:speaker_1",
+                audio_path=ap.as_posix(),
+                language="hi-IN",
+                cohort_tag="custom_noisy_phone",
+                reference_text=ref,
+                is_question=("?" in ref) if ref else None,
+                dataset_type="custom_real_phone",
+            )
+        )
+    return records
+
+
 def save_manifest(records: list[ClipRecord], out_path: str | Path = "data/manifest.jsonl") -> Path:
     p = Path(out_path)
     p.parent.mkdir(parents=True, exist_ok=True)
     with open(p, "w", encoding="utf-8") as f:
         for rec in records:
-            f.write(json.dumps(rec.model_dump(), ensure_ascii=False) + "\n")
+            dumped = rec.model_dump()
+            if dumped.get("audio_path"):
+                dumped["audio_path"] = Path(dumped["audio_path"]).as_posix()
+            f.write(json.dumps(dumped, ensure_ascii=False) + "\n")
     return p
 
 

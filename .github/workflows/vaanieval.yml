@@ -21,3 +21,22 @@ jobs:
         run: vaanieval calibrate --out runs/ci_calibration.json
       - name: 3-state statistical regression gate (exit 1 on significant regression)
         run: vaanieval compare runs/sarvam_baseline.json runs/sarvam_autofix_codemix.json --min-practical-drop 0.02
+
+  web-build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: web/package-lock.json
+      - name: Install web dependencies
+        run: npm ci
+      - name: TypeScript check
+        run: npx tsc --noEmit
+      - name: Production Vite build
+        run: npm run build

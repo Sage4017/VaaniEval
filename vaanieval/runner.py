@@ -13,7 +13,7 @@ from vaanieval.prosody import extract_prosody_features, heuristic_question_prob
 from vaanieval.schemas import ClipRecord, EvalResult, FailureBucket
 from vaanieval.score import evaluate_result
 from vaanieval.spectral import analyze_spectral, extract_psd_curve, load_audio_mono_16k, render_spectrogram_png
-from vaanieval.stats_utils import beta_binomial_shrink, effective_sample_size, percentile_summary, wilson_ci
+from vaanieval.stats_utils import beta_binomial_shrink, effective_sample_size, estimate_icc, percentile_summary, wilson_ci
 from vaanieval.triage import rank_calls_for_review
 
 
@@ -27,7 +27,9 @@ def summarize_results(results: list[EvalResult]) -> dict:
     if n == 0:
         return {"n": 0}
     groups = [r.clip.group_id for r in results]
-    n_eff = effective_sample_size(groups)
+    fail_vec = [1.0 if r.is_failure else 0.0 for r in results]
+    est_icc = estimate_icc(fail_vec, groups)
+    n_eff = effective_sample_size(groups, icc=est_icc if est_icc > 0 else 0.15)
     buckets = Counter(r.failure_bucket.value for r in results)
     latencies = [r.transcription.latency_ms for r in results if r.transcription and r.transcription.latency_ms > 0]
     snrs = [r.spectral.snr_est_db for r in results if r.spectral]
@@ -49,6 +51,7 @@ def summarize_results(results: list[EvalResult]) -> dict:
     return {
         "n": n,
         "n_groups": len(set(groups)),
+        "estimated_icc": round(est_icc, 4),
         "n_eff": round(n_eff, 1),
         "has_live_asr": has_asr,
         "bucket_counts": dict(buckets),
