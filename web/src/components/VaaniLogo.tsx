@@ -1,10 +1,10 @@
 import React from "react";
 
 /**
- * Custom geometric VaaniEval mark.
- * Sharp "V" tuning contour + evaluation axis + pitch-inflection datum node.
+ * VaaniEval geometric brand mark — dual-chevron acoustic V prism.
+ * Auto-adapts cleanly across light and dark themes via CSS tokens.
  */
-export function VaaniLogo({ size = 24 }: { size?: number }) {
+export function VaaniLogo({ size = 26 }: { size?: number }) {
   return (
     <svg
       width={size}
@@ -15,34 +15,9 @@ export function VaaniLogo({ size = 24 }: { size?: number }) {
       aria-hidden="true"
       className="block shrink-0"
     >
-      <path
-        d="M5.5 7.5L16 26L26.5 7.5"
-        stroke="currentColor"
-        strokeWidth="2.6"
-        strokeLinecap="square"
-        strokeLinejoin="miter"
-      />
-      <line
-        x1="16"
-        y1="6.5"
-        x2="16"
-        y2="17"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinecap="square"
-        opacity="0.88"
-      />
-      <line
-        x1="11.5"
-        y1="11.5"
-        x2="11.5"
-        y2="16"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="square"
-        opacity="0.42"
-      />
-      <circle cx="20.75" cy="11.5" r="2.6" fill="var(--primary)" />
+      <rect width="32" height="32" rx="8" fill="var(--ink)" />
+      <path d="M6.5 9L16 24.5L25.5 9H21L16 17.5L11 9H6.5Z" fill="var(--paper)" />
+      <path d="M12.2 9L16 15.2L19.8 9H12.2Z" fill="var(--paper)" fillOpacity="0.32" />
     </svg>
   );
 }

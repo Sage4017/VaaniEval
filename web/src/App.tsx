@@ -105,17 +105,30 @@ function cleanText(text: string): string {
 
 const SDK_SNIPPET = `from vaanieval import VaaniGuard
 
-guard = VaaniGuard.from_bundle("models/", cost_fn=5.0, cost_fp=1.0)
-decision = guard.check("call.wav", text=transcript, prev_turn=last_agent_line)
+guard = VaaniGuard.from_bundle(
+    "models/", cost_fn=5.0, cost_fp=1.0
+)
+decision = guard.check(
+    "call.wav",
+    text=transcript,
+    prev_turn=last_agent_line,
+)
 
-if decision.action == "RETRY":
-    speak(decision.suggested_reply)   # Native bulbul:v4-flash prompt
-elif decision.action == "CONFIRM":
-    speak(decision.suggested_reply)   # Confirm ambiguous '?' vs '.' turn`;
+if decision.action in ("RETRY", "CONFIRM"):
+    speak(decision.suggested_reply)`;
 
 export default function App() {
-  const [tab, setTab] = useState<TabKey>("overview");
-  const [theme, setTheme] = useState<"dark" | "light">("dark");
+  const initialParams =
+    typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
+  const paramTab = initialParams?.get("tab") as TabKey | null;
+  const paramTheme = initialParams?.get("theme");
+  const validTab: TabKey =
+    paramTab && ["overview", "calls", "autofix", "guardrail"].includes(paramTab)
+      ? paramTab
+      : "overview";
+
+  const [tab, setTab] = useState<TabKey>(validTab);
+  const [theme, setTheme] = useState<"dark" | "light">(paramTheme === "light" ? "light" : "dark");
   const [run, setRun] = useState<RunPayload | null>(null);
   const [cal, setCal] = useState<CalibrationReport | null>(null);
   const [card, setCard] = useState<ModelCard | null>(null);

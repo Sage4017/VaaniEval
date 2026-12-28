@@ -220,7 +220,7 @@ export function F0ContourChart({
       </div>
     );
   }
-  const color = isQuestion ? "#23408a" : "#1f6b43";
+  const color = isQuestion ? "#60a5fa" : "#22c55e";
   const data = contourSt.map((st, i) => ({
     t: Number((times[i] ?? i * 0.02).toFixed(2)),
     st: Number(st.toFixed(2)),
@@ -228,10 +228,10 @@ export function F0ContourChart({
   return (
     <ChartContainer config={{ st: { label: "F0 (st)", color } }} className="h-[132px] w-full">
       <LineChart data={data} margin={{ top: 8, right: 8, left: -24, bottom: 0 }}>
-        <CartesianGrid strokeDasharray="3 3" stroke="#e0dad0" vertical={false} />
+        <CartesianGrid strokeDasharray="3 3" stroke="var(--rule)" vertical={false} />
         <XAxis dataKey="t" tickLine={false} axisLine={false} className="font-mono text-[10px]" tickFormatter={(v) => `${v}s`} />
         <YAxis tickLine={false} axisLine={false} className="font-mono text-[10px]" />
-        <ReferenceLine y={0} stroke="#c7bfb0" strokeDasharray="3 3" />
+        <ReferenceLine y={0} stroke="var(--rule-strong)" strokeDasharray="3 3" />
         <ChartTooltip content={<ChartTooltipContent hideLabel />} />
         <Line type="monotone" dataKey="st" stroke={color} strokeWidth={2} dot={false} isAnimationActive={false} />
       </LineChart>
@@ -240,7 +240,7 @@ export function F0ContourChart({
 }
 
 const psdConfig = {
-  db: { label: "PSD (dB)", color: "#161513" },
+  db: { label: "PSD (dB)", color: "#2f81f7" },
 } satisfies ChartConfig;
 
 export function PsdMiniChart({ freqs, db }: { freqs: number[]; db: number[] }) {
@@ -252,11 +252,19 @@ export function PsdMiniChart({ freqs, db }: { freqs: number[]; db: number[] }) {
   return (
     <ChartContainer config={psdConfig} className="h-[118px] w-full">
       <AreaChart data={data} margin={{ top: 6, right: 8, left: -24, bottom: 0 }}>
-        <CartesianGrid strokeDasharray="3 3" stroke="#e0dad0" vertical={false} />
+        <CartesianGrid strokeDasharray="3 3" stroke="var(--rule)" vertical={false} />
         <XAxis dataKey="hz" tickLine={false} axisLine={false} className="font-mono text-[10px]" />
         <YAxis tickLine={false} axisLine={false} className="font-mono text-[10px]" />
         <ChartTooltip content={<ChartTooltipContent hideLabel />} />
-        <Area type="monotone" dataKey="db" stroke="#161513" strokeWidth={1.5} fill="rgba(22,21,19,0.08)" dot={false} isAnimationActive={false} />
+        <Area
+          type="monotone"
+          dataKey="db"
+          stroke="#2f81f7"
+          strokeWidth={1.8}
+          fill="rgba(47,129,247,0.16)"
+          dot={false}
+          isAnimationActive={false}
+        />
       </AreaChart>
     </ChartContainer>
   );

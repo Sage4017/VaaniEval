@@ -1,6 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none" role="img" aria-label="VaaniEval logo">
-  <path d="M5.5 7.5L16 26L26.5 7.5" stroke="#161513" stroke-width="2.5" stroke-linecap="square" stroke-linejoin="miter" />
-  <line x1="16" y1="6.5" x2="16" y2="17" stroke="#161513" stroke-width="1.6" stroke-linecap="square" opacity="0.88" />
-  <line x1="11.5" y1="11.5" x2="11.5" y2="16" stroke="#161513" stroke-width="1.5" stroke-linecap="square" opacity="0.45" />
-  <circle cx="20.75" cy="11.5" r="2.5" fill="#C2410C" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none" role="img" aria-label="VaaniEval">
+  <rect width="32" height="32" rx="8" fill="#0B0C0E" />
+  <path d="M6.5 9L16 24.5L25.5 9H21L16 17.5L11 9H6.5Z" fill="#FFFFFF" />
+  <path d="M12.2 9L16 15.2L19.8 9H12.2Z" fill="#FFFFFF" fill-opacity="0.32" />
 </svg>

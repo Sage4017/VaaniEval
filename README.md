@@ -1,62 +1,151 @@
-# VaaniEval — Voice QA & Auto-Fix Copilot for Indian Voice AI
+<div align="center">
 
-> **Stop listening to 200 voice calls to find the 10 that broke.**  
-> VaaniEval diagnoses *whether* an Indian voice AI transcript failed and *why* (**Harmless Indic Drift / Acoustic Failure / Linguistic Code-Switch / `?` vs `.` Prosody Flip / System Drop**), auto-extracts `saaras:v4` `keyterms` fixes, validates every claim with honest statistics, and ships a **`VaaniGuard`** runtime SDK that runs on CPU in parallel with STT (**`21.1 ms` p50 vs `264.9 ms` `saaras:v4` STT → `~0 ms` added latency**).
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo-dark.svg" />
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/logo-light.svg" />
+  <img src="docs/assets/logo-light.svg" alt="VaaniEval logo" width="60" height="60" />
+</picture>
 
-Built for the **Sarvam Year-End Hackathon (`Open Initiative` track)** — 100% standalone, MIT-licensed, **zero synthetic noise injection**.
+# VaaniEval
+
+**Voice QA & Auto-Fix Copilot for Indian Voice AI.**
+
+*Analysis-only Fourier acoustics, calibrated beyond-WER grading, 3-arm controlled ablations, and a `21.1 ms` CPU runtime guardrail on real `CC-BY-4.0` Hindi, Marathi, and Hinglish speech.*
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-0B0C0E.svg?style=flat-square)](LICENSE)
+[![Python 3.11+](https://img.shields.io/badge/Python-3.11+-2F81F7.svg?style=flat-square)](pyproject.toml)
+[![Tests](https://img.shields.io/badge/pytest-13%2F13%20passed-22C55E.svg?style=flat-square)](tests/)
+[![Datasets: CC-BY-4.0](https://img.shields.io/badge/Datasets-CC--BY--4.0-64748B.svg?style=flat-square)](#datasets--reproducibility)
+[![Track: Open Initiative](https://img.shields.io/badge/Sarvam%20Hackathon-Open%20Initiative-0B0C0E.svg?style=flat-square)](#license--attribution)
+
+[Product Tour](#product-tour) · [Results](#verified-benchmark-results) · [Architecture](#architecture) · [5-Line SDK](#5-line-vaaniguard-sdk) · [Quickstart](#quickstart) · [CLI & API](#cli--local-api-reference)
+
+<br />
+
+<img src="docs/assets/hero-banner.png" alt="VaaniEval — Voice QA & Auto-Fix Copilot" width="100%" />
+
+</div>
 
 ---
 
-## Live-Verified Results *(4 Sarvam APIs — Zero Fabricated Numbers)*
+## Why VaaniEval?
 
-All datasets are **balanced, ungated `CC-BY-4.0` real Indian speech corpora** pulled live via `vaanieval fetch`:
-- **`sarvamai/indic-diarbench`** (104 turns: **24 Hindi `?`, 28 Hindi `.`, 24 Marathi `?`, 28 Marathi `.`** with exact timestamps, `speaker_id`, `prev_turn`, real `?` punctuation, and inline English loanwords)
-- **`dianavdavidson/MUCS-Hinglish`** (28 real 16 kHz Hindi-English code-switched segments with `speaker_id`, code-mix ratio, and exact `english_words` keyterms)
+Standard **Word Error Rate (WER)** breaks on Indian Voice AI in two costly ways:
 
-### 1. Balanced Live `saaras:v4` Sweep (`132` real clips · `n_eff = 69.8` · `19` groups · `0` underpowered cohorts · `~13.1` total credits)
+1. **False alarms on valid Indic text:** `"पाँच सौ"` vs `"500"` or Hinglish code-switches score **40–100% WER** even though the transcript is completely correct.
+2. **Silent misses on catastrophic flips:** `"cancel mat karo"` → `"cancel karo"`, `"refund approved?"` → `"refund approved."`, and `"Dolo"` → `"Dolon"` look like tiny 1-word edits to WER — and even **`sarvam-105b`** missed both the `?` vs `.` prosody flip and the medicine brand swap.
 
-| Metric | Measured Value | Notes |
+**VaaniEval** replaces blind WER averages with a closed **4-step QA loop**:
+
+1. **Analyze** real audio with Fourier STFT, Welch PSD, blind SNR, 50/100/150 Hz hum z-scores, and speaker-normalized `F0` contours + `prev_turn` context (**zero synthetic noise**).
+2. **Triage** every failing call into one of 5 engineering buckets: `PASS` / `HARMLESS_DRIFT` / `ACOUSTIC_FAIL` / `LINGUISTIC_DOMAIN_FAIL` / `PROSODY_FLIP` / `SYSTEM_FAULT`.
+3. **Auto-Fix & Verify** with a clean **3-arm ablation** (isolating `mode=codemix` from extracted `saaras:v4` `keyterms`) gated by Wilson CIs, `n_eff`, and Exact McNemar.
+4. **Guard in Production** with a pure-CPU **`VaaniGuard`** SDK running in parallel with STT (**`21.1 ms` p50 vs `264.9 ms` `saaras:v4` STT → `~0 ms` net added call latency**).
+
+---
+
+## Product Tour
+
+Built with **React 18, TypeScript, Tailwind v4, `shadcn/ui`, Animate UI, ReactBits, MagicUI, Aceternity UI, and Recharts** — with full Dark/Light theme parity and deep-linkable URLs (`?tab=overview|calls|autofix|guardrail&theme=dark|light`).
+
+### Overview Dashboard — Dark & Light Modes
+
+<img src="docs/assets/overview-dark.png" alt="VaaniEval Overview Dashboard (Dark Mode)" width="100%" />
+
+<details>
+<summary><strong>View Light Mode</strong></summary>
+<br />
+<img src="docs/assets/overview-light.png" alt="VaaniEval Overview Dashboard (Light Mode)" width="100%" />
+</details>
+
+### Call Traces & Forensic Audio Inspector
+
+Searchable trace table filtered by status bucket, dataset, and turn type (`?` vs `.`), paired with a sticky inspector displaying the Web Audio waveform player, STFT spectrogram, speaker-normalized `F0` pitch contour, Welch PSD curve, and concrete engineering diagnosis.
+
+<img src="docs/assets/traces-inspector.png" alt="VaaniEval Call Traces and Forensic Inspector" width="100%" />
+
+### 3-Arm Ablation, Keyterms & Bayes Cost Threshold (`τ*`)
+
+<img src="docs/assets/autofix-ablation.png" alt="VaaniEval Auto-Fix 3-Arm Ablation and Calibration" width="100%" />
+
+### 5-Line `VaaniGuard` SDK & Live Clip Tester
+
+<img src="docs/assets/guardrail-sdk.png" alt="VaaniEval VaaniGuard SDK and Live Clip Tester" width="100%" />
+
+---
+
+## Verified Benchmark Results
+
+Every figure below comes directly from live runs across **4 Sarvam AI APIs** (`saaras:v4`, `bulbul:v4-flash`, `mayura:v1`, `sarvam-105b`) using **`~14.48 / 1,000` credits total** on ungated `CC-BY-4.0` real Indian speech (`295` SQLite SHA-256 cached calls).
+
+### 1. Live `saaras:v4` Sweep (`132` clips · `n_eff = 69.8` · `19` speaker groups)
+
+| Metric | Measured Value | Details |
 | :--- | :--- | :--- |
-| **5-Bucket Failure Triage (all 5 active)** | `PASS`: **60** · `ACOUSTIC_FAIL`: **36** · `LINGUISTIC_DOMAIN_FAIL`: **27** · `PROSODY_FLIP`: **8** · `HARMLESS_DRIFT`: **1** | Real `saaras:v4` output punctuation graded directly |
-| **Overall Failure Rate** | **53.8%** `[95% Wilson CI: 45.3–62.1%]` | Driven heavily by `MUCS-Hinglish` script mismatch in `transcribe` mode |
-| **Cohort Empirical Bayes Fail Rates** | Hindi `?` **42.3%** (n=24) · Hindi `.` **35.2%** (n=28) · Marathi `?` **45.2%** (n=24) · Marathi `.` **56.3%** (n=28) · Hinglish **87.8%** (n=28) | Balanced Hindi & Marathi `?` turns (`24` each!) |
-| **`saaras:v4` STT Latency** | **`p50 = 264.9 ms` · `p90 = 358.4 ms` · `p95 = 447.7 ms`** | `p99` suppressed per policy (`n < 300`) |
-| **`VaaniGuard` CPU Latency (40 runs)** | **`p50 = 21.1 ms` · `p95 = 22.7 ms` · `max = 26.1 ms`** | **12.5× faster than STT → `~0 ms` net added call latency** |
+| **5-Bucket Failure Triage** | `PASS` **60** · `ACOUSTIC_FAIL` **36** · `LINGUISTIC_DOMAIN_FAIL` **27** · `PROSODY_FLIP` **8** · `HARMLESS_DRIFT` **1** | All 5 buckets active on real `saaras:v4` output punctuation |
+| **Overall Failure Rate** | **53.8%** `[95% Wilson CI: 45.3–62.1%]` | Driven largely by `MUCS-Hinglish` script mismatch in `transcribe` mode |
+| **Cohort EB Fail Rates** | Hindi `?` **42.3%** (`n=24`) · Hindi `.` **35.2%** (`n=28`) · Marathi `?` **45.2%** (`n=24`) · Marathi `.` **56.3%** (`n=28`) · Hinglish **87.8%** (`n=28`) | Balanced Hindi & Marathi `?` turns (`24` each) |
+| **Meta-Calibration (`42` traps)** | **VaaniEval `AUC = 0.994`** vs Vanilla WER `0.612` | Paired-bootstrap `ΔAUC = +0.382 [0.224–0.576]` · `κ = 0.854` vs `-0.105` |
+| **Trap FNR / Valid-Indic FPR** | VaaniEval **18.8% / 0.0%** vs Vanilla WER **100.0% / 50.0%** | Eliminates false alarms on spoken numerals & Hinglish |
+| **`saaras:v4` STT Latency** | **`p50 = 264.9 ms`** · `p90 = 358.4 ms` · `p95 = 447.7 ms` | `p99` suppressed per policy (`n < 300`) |
+| **`VaaniGuard` CPU Latency** | **`p50 = 21.1 ms`** · `p95 = 22.7 ms` · `max = 26.1 ms` | `40` benchmark runs · **12.5× faster than STT** |
 
-### 2. Clean 3-Arm Ablation (`MUCS-Hinglish`, `n = 28` real 16 kHz code-mixed clips)
+### 2. Clean 3-Arm Ablation (`MUCS-Hinglish`, `n = 28` real 16 kHz clips)
 
-Separates **mode switching** from **Auto-Fix `keyterms`** so we never overclaim what moved accuracy:
+| Arm | Configuration | Vanilla WER | Fair Indic WER | Pass Rate | Median Latency |
+| :--- | :--- | :---: | :---: | :---: | :---: |
+| **Arm A** | `mode=transcribe` (no keyterms) | `68.4%` | `67.4%` | `0.0%` | `287.6 ms` |
+| **Arm B** | `mode=codemix` ONLY (no keyterms) | `52.2%` | **`51.1%`** (`-16.3 pp`) | **`10.7%`** | `271.0 ms` |
+| **Arm C** | `mode=codemix` + 25 Auto-Fix `keyterms` | **`52.0%`** | **`50.9%`** (`-0.2 pp` extra) | **`10.7%`** | **`250.6 ms`** |
 
-| Arm | Vanilla WER | Fair Indic WER (`nWER`) | Pass Rate | Median Latency |
-| :--- | :---: | :---: | :---: | :---: |
-| **Arm A:** `transcribe` (no keyterms) | `68.4%` | `67.4%` | `0.0%` | `287.6 ms` |
-| **Arm B:** `codemix` ONLY (no keyterms) | `52.2%` | **`51.1%`** (`-16.3 pp`) | **`10.7%`** | `271.0 ms` |
-| **Arm C:** `codemix` + 25 Auto-Fix `keyterms` | **`52.0%`** | **`50.9%`** (`-0.2 pp` extra) | **`10.7%`** | **`250.6 ms`** |
+> **Key empirical finding:** **`98.6%`** of the `-16.5 pp` Hinglish WER drop came from switching `mode=transcribe → mode=codemix` — *not* from `keyterms` (`C vs B` = **`INCONCLUSIVE`**, Exact McNemar `p = 1.0`). Isolating both levers prevented falsely crediting `keyterms`.
 
-> **Key empirical finding:** **`98.6%`** of the `-16.5 pp` Hinglish WER drop came from switching `mode=transcribe → mode=codemix` — *not* from `keyterms` (`C vs B` = **`INCONCLUSIVE`**, Exact McNemar `p = 1.0`). Our 3-arm gate caught that automatically instead of falsely crediting `keyterms`!
+### 3. Native `bulbul:v4-flash` Prompts & `sarvam-105b` Judge Stability
 
-*Top auto-extracted keyterms:* `slide`, `view`, `slides`, `click`, `tutorial`, `tuna`, `non-veg`, `fry`, `impress`, `beginner` (full 50 saved in `runs/keyterms.json`).
+| Prompt Slug | Action | Language | Duration | Blind SNR | Speaker |
+| :--- | :---: | :---: | :---: | :---: | :--- |
+| `hi_retry` | `RETRY` | `hi-IN` | `2.80 s` | **`34.4 dB`** | `aayan_hi_conversational` |
+| `hi_confirm` | `CONFIRM` | `hi-IN` | `4.00 s` | **`42.4 dB`** | `aayan_hi_conversational` |
+| `mr_retry` | `RETRY` | `mr-IN` | `3.76 s` | **`50.0 dB`** | `aayan_hi_conversational` |
+| `en_retry` | `RETRY` | `en-IN` | `2.88 s` | **`17.2 dB`** | `aayan_hi_conversational` |
 
-### 3. Live `bulbul:v4-flash` Regional Prompt Audio Audit + `mayura:v1` + `sarvam-105b` Judge
+**`sarvam-105b` Judge Determinism (`temp=0`, 2× per pair, `0%` flip rate):**
+- `"मुझे पाँच सौ रुपये चाहिए"` vs `"मुझे 500 रुपये चाहिए"` → `True` (valid equivalence)
+- `"please mera order cancel mat karo"` vs `"please mera order cancel karo"` → `False` (caught negation)
+- `"refund approved?"` vs `"refund approved."` → `True` *(LLM missed the `?` vs `.` flip)*
+- `"doctor ne raat ko Dolo lene ko kaha"` vs `"Dolon"` → `True` *(LLM missed the medicine brand swap)*
 
-* **4 Native `bulbul:v4-flash` (`aayan_hi_conversational`) Playable Prompts (`web/public/demo/prompts/`, zero fallback):**
-  * `hi-IN RETRY` (`2.80s`, **`SNR 34.4 dB`**) · `hi-IN CONFIRM` (`4.00s`, **`SNR 42.4 dB`**) · `mr-IN RETRY` (`3.76s`, **`SNR 50.0 dB`**) · `en-IN RETRY` (`2.88s`, **`SNR 17.2 dB`**).
-* **`mayura:v1` Translate:** Verified live `HTTP 200` for cross-script Marathi → English checks.
-* **`sarvam-105b` Judge Determinism (`temp=0`, 2× per pair):** **`0%` flip rate**:
-  * `"मुझे पाँच सौ रुपये चाहिए"` vs `"मुझे 500 रुपये चाहिए"` → **`True`** ✅
-  * `"please mera order cancel mat karo"` vs `"please mera order cancel karo"` → **`False`** ✅
-  * `"refund approved?"` vs `"refund approved."` → **`True`** *(LLM missed the `?` vs `.` flip!)*
-  * `"doctor ne raat ko Dolo lene ko kaha"` vs `"Dolon"` → **`True`** *(LLM missed the medicine-brand swap!)*
-* **Meta-Calibration (`42` tricky traps):** **VaaniEval `AUC = 0.994`** vs **Vanilla WER `0.612`** (`Δ = +0.382`, Cohen's **`κ = 0.854`**).
+### 4. Honest Negative ML Findings (`models/model_card.json`)
 
-### 4. Leak-Free ML & Honest Negative Findings (`models/model_card.json`)
+We report null and confounded results directly instead of chasing inflated AUC:
 
-* **Acoustic Risk Predictor (`StratifiedGroupKFold` on real `saaras:v4` failures):** `LR AUC = 0.448` · `RF = 0.428` · `SNR-only = 0.584` · `dataset_id_cheat_audit = 0.622` (`BSS = -0.271`). **Why we report this honestly:** on clean near-field studio recordings (`median SNR 26.5 dB`), `saaras:v4` is genuinely robust to room hum — failures are dominated by **code-switch script & domain vocabulary**, not acoustics!
-* **Balanced `?` vs `.` Prosody Ablation (`104` turns, `24` Hindi `?` + `24` Marathi `?`):** `language_shortcut_audit = 0.342` (confounding eliminated!). **`Text + Prev-Turn` AUC `0.649`** `[0.518–0.771]` vs **`Fourier F0` AUC `0.476`** `[0.405–0.601]` vs **`Fusion` AUC `0.612`** `[0.515–0.735]` — showing natural conversational Hindi/Marathi WH-questions frequently fall in pitch, so **lexical/context cues + explicit `?` confirmation** are essential alongside `F0`.
+- **Acoustic risk predictor (`StratifiedGroupKFold`):** `LR AUC = 0.448`, `RF = 0.428`, `SNR-only = 0.584`, `dataset_id_cheat_audit = 0.622`, `BSS = -0.271`. Because both public corpora are clean near-field recordings (`median SNR 26.5 dB`), `saaras:v4` is noise-resistant there — errors stem from code-switch mode & vocabulary. Adding `10–20` real noisy phone clips into `data/custom/` is the intended next step to stress-test low-SNR prediction.
+- **Balanced `?` vs `.` prosody ablation (`104` turns, `24` Hindi `?` + `24` Marathi `?`):** `language_shortcut_audit = 0.342` (confounding eliminated). `Text + Prev-Turn` achieved `AUC = 0.649 [0.518–0.771]`, `Fusion` `0.612 [0.515–0.735]`, and `Fourier F0 only` `0.476 [0.405–0.601]` — confirming conversational Hindi/Marathi WH-questions often fall in pitch, so lexical + dialogue context remain essential alongside `F0`.
 
 ---
 
-## 5-Line Runtime Guardrail SDK
+## Architecture
+
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for full module boundaries and statistical gates.
+
+```mermaid
+flowchart LR
+    A["Real Audio (CC-BY-4.0 / Custom)"] --> B["Fourier DSP (spectral.py)"]
+    A --> C["F0 Prosody + prev_turn (prosody.py)"]
+    A --> D["Sarvam saaras:v4 + SQLite Cache"]
+    B --> E["Beyond-WER Scorer & 5-Bucket Triage"]
+    C --> E
+    D --> E
+    E --> F["3-Arm Ablation & Keyterm Miner (autofix.py)"]
+    E --> G["VaaniGuard CPU SDK (~21 ms)"]
+    F --> H["CI Regression Gate (vaanieval compare)"]
+    G --> I["Native bulbul:v4-flash RETRY / CONFIRM"]
+    E --> J["React + Recharts Explorer (web/)"]
+```
+
+---
+
+## 5-Line `VaaniGuard` SDK
 
 ```python
 from vaanieval import VaaniGuard
@@ -64,34 +153,74 @@ from vaanieval import VaaniGuard
 guard = VaaniGuard.from_bundle("models/", cost_fn=5.0, cost_fp=1.0)
 decision = guard.check("call.wav", text=transcript, prev_turn=last_agent_line)
 
-if decision.action == "RETRY":
-    speak(decision.suggested_reply)   # Regional noise-retry prompt (hi-IN / mr-IN / en-IN)
-elif decision.action == "CONFIRM":
-    speak(decision.suggested_reply)   # Confirm ambiguous '?' vs '.' or borderline risk
+if decision.action in ("RETRY", "CONFIRM"):
+    speak(decision.suggested_reply)
 ```
 
-Also includes `await guard.check_parallel_with_stt(wav_path, stt_coro, prev_turn=...)` for `~0 ms` net added call latency.
+For zero net latency overhead, run it concurrently with STT via `await guard.check_parallel_with_stt(wav_path, stt_coro, prev_turn=...)`.
 
 ---
 
-## Quickstart & Vercel Static Deploy
+## Quickstart
 
 ```bash
+# 1. Install Python package & run offline verification suite (13 tests)
 pip install -e ".[dev]"
-pytest                                                     # 8/8 offline tests
-vaanieval calibrate --out runs/calibration.json            # Meta-eval vs Vanilla WER
+pytest -q
+
+# 2. Run meta-calibration gate vs Vanilla WER (zero API credits)
+vaanieval calibrate --out runs/calibration.json
+
+# 3. Fetch balanced ungated CC-BY-4.0 audio slices
 vaanieval fetch --recordings 10 --questions 24 --statements 28 --mucs 28
-cp .env.example .env                                       # Add your SARVAM_API_KEY
-python scripts/run_live_benchmarks.py                      # Cached live sweep + demo bundle
-python scripts/generate_guard_prompts.py                   # Live bulbul TTS prompts + Fourier audit
+
+# 4. Configure Sarvam API key (never committed; .env is gitignored)
+cp .env.example .env
+
+# 5. Run cached live benchmarks & regenerate bulbul:v4-flash prompts
+python scripts/run_live_benchmarks.py
+python scripts/generate_guard_prompts.py
+
+# 6. Build frontend & launch live local server (http://127.0.0.1:8080)
 cd web && npm install && npm run build && cd ..
-vaanieval serve --port 8080                                # Live mic + upload UI + /api/predict
+vaanieval serve --port 8080
 ```
 
-**Deploy Key-Free Static Explorer to Vercel:** import `Sage4017/VaaniEval` with **Root Directory = `web`** (`web/vercel.json` is pre-configured). Zero API keys required — serves live `saaras:v4` transcripts, `20` real `CC-BY-4.0` MP3 previews, `4` audited `bulbul` prompts, `132` STFT/PSD spectrograms, Auto-Fix A/B lift, calibration ROC, and interactive Bayes cost-ratio slider.
+### Deploy Static Explorer on Vercel (Zero API Keys)
+
+Import `Sage4017/VaaniEval` with **Root Directory = `web`** (`web/vercel.json` is pre-configured). Serves all real `saaras:v4` transcripts, `CC-BY-4.0` MP3 previews, `4` audited `bulbul:v4-flash` prompts, `132` STFT/PSD spectrograms, 3-arm ablation tables, calibration ROC, and interactive Bayes threshold slider with zero secrets.
+
+---
+
+## CLI & Local API Reference
+
+| Command | Purpose |
+| :--- | :--- |
+| `vaanieval fetch` | Stream balanced Hindi/Marathi/Hinglish slices from ungated HF datasets |
+| `vaanieval run` | Run Fourier + `F0` + optional live `saaras:v4` sweep with credit cap & cache |
+| `vaanieval triage --run <json> --top 10` | Rank top-N calls to inspect first (works zero-label) |
+| `vaanieval autofix` | Extract up to `50` ranked `saaras:v4` `keyterms` from failing turns |
+| `vaanieval calibrate` | Score VaaniEval vs Vanilla WER across `42` labeled adversarial traps |
+| `vaanieval compare <base> <cand>` | 3-state CI regression gate (`PASS` / `INCONCLUSIVE` / `REGRESSED`) |
+| `vaanieval train` | Train `StratifiedGroupKFold` acoustic risk & prosody ablation models |
+| `vaanieval predict <audio>` | Score one audio file via `VaaniGuard` on CPU (`<25 ms` median) |
+| `vaanieval serve --port 8080` | Serve built dashboard + live FastAPI endpoints |
+
+| Local FastAPI Endpoint | Description |
+| :--- | :--- |
+| `GET /api/health` | Runtime mode, Sarvam configuration status, model bundle & cache stats |
+| `GET /api/runs` | List saved evaluation run JSONs under `runs/` with sample counts |
+| `GET /api/runs/{run_id}` | Fetch a specific run JSON (guarded by `_safe_resolve_under`) |
+| `GET /api/audio/{run_id}/{filename}` | Safely serve allowed audio/spectrogram artifacts (path-traversal protected) |
+| `POST /api/predict` | Live `VaaniGuard` + Fourier + `F0` + PSD check for uploaded/mic audio (`≤5 MB`, `≤30 s`) |
+| `POST /api/transcribe` | Live `saaras:v4` transcription proxy using local `.env` key |
+
+Fault-injection coverage in `suites/fault_cases.yaml` (`HTTP_429`, `QuotaExhausted_402`, `HTTP_500`, `ReadTimeout`, `HTTP_503`) ensures provider errors are always classified as `SYSTEM_FAULT` and never silently scored as empty drops.
 
 ---
 
 ## License & Attribution
-- Code: **MIT License** (`LICENSE`).
-- Bundled demo audio & transcripts (`web/public/demo/`): **`CC-BY-4.0`** — `sarvamai/indic-diarbench` & `dianavdavidson/MUCS-Hinglish`.
+
+- **Source Code:** [MIT License](LICENSE)
+- **Bundled Demo Audio & Transcripts (`web/public/demo/`):** **`CC-BY-4.0`** — [`sarvamai/indic-diarbench`](https://huggingface.co/datasets/sarvamai/indic-diarbench) & [`dianavdavidson/MUCS-Hinglish`](https://huggingface.co/datasets/dianavdavidson/MUCS-Hinglish)
+- **Built for:** Sarvam AI Year-End Hackathon (`Open Initiative` track, Dec 2026)
