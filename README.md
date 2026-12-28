@@ -12,13 +12,14 @@
 
 *Analysis-only Fourier acoustics, calibrated beyond-WER grading, 3-arm controlled ablations, and a `21.1 ms` CPU runtime guardrail on real `CC-BY-4.0` Hindi, Marathi, and Hinglish speech.*
 
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-vaanieval--wheat.vercel.app-2F81F7.svg?style=flat-square)](https://vaanieval-wheat.vercel.app)
 [![License: MIT](https://img.shields.io/badge/License-MIT-0B0C0E.svg?style=flat-square)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11+-2F81F7.svg?style=flat-square)](pyproject.toml)
 [![Tests](https://img.shields.io/badge/pytest-21%2F21%20passed-22C55E.svg?style=flat-square)](tests/)
 [![Datasets: CC-BY-4.0](https://img.shields.io/badge/Datasets-CC--BY--4.0-64748B.svg?style=flat-square)](#datasets--reproducibility)
 [![Track: Open Initiative](https://img.shields.io/badge/Sarvam%20Hackathon-Open%20Initiative-0B0C0E.svg?style=flat-square)](#license--attribution)
 
-[Product Tour](#product-tour) · [Results](#verified-benchmark-results) · [Architecture](#architecture) · [5-Line SDK](#5-line-vaaniguard-sdk) · [Quickstart](#quickstart) · [CLI & API](#cli--local-api-reference)
+[**Live Demo ↗**](https://vaanieval-wheat.vercel.app) · [Product Tour](#product-tour) · [Results](#verified-benchmark-results) · [Architecture](#architecture) · [5-Line SDK](#5-line-vaaniguard-sdk) · [Quickstart](#quickstart) · [CLI & API](#cli--local-api-reference)
 
 <br />
 
@@ -186,9 +187,11 @@ cd web && npm install && npm run build && cd ..
 vaanieval serve --port 8080
 ```
 
-### Deploy Static Explorer on Vercel (Zero API Keys)
+### Live Static Explorer on Vercel (Zero API Keys)
 
-Import `Sage4017/VaaniEval` with **Root Directory = `web`** (`web/vercel.json` is pre-configured). Serves all real `saaras:v4` transcripts, `CC-BY-4.0` MP3 previews, `4` audited `bulbul:v4-flash` prompts, `132` STFT/PSD spectrograms, 3-arm ablation tables, calibration ROC, and interactive Bayes threshold slider with zero secrets.
+- **Production URL:** https://vaanieval-wheat.vercel.app
+
+To deploy your own copy, import `Sage4017/VaaniEval` with **Root Directory = `web`** (`web/vercel.json` is pre-configured). Serves all real `saaras:v4` transcripts, `CC-BY-4.0` MP3 previews, `4` audited `bulbul:v4-flash` prompts, `132` STFT/PSD spectrograms, 3-arm ablation tables, calibration ROC, and interactive Bayes threshold slider with zero secrets.
 
 ---
 
