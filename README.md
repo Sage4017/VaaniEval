@@ -19,11 +19,29 @@
 [![Datasets: CC-BY-4.0](https://img.shields.io/badge/Datasets-CC--BY--4.0-64748B.svg?style=flat-square)](#datasets--reproducibility)
 [![Track: Open Initiative](https://img.shields.io/badge/Sarvam%20Hackathon-Open%20Initiative-0B0C0E.svg?style=flat-square)](#license--attribution)
 
-[**Live Demo ↗**](https://vaanieval-wheat.vercel.app) · [Product Tour](#product-tour) · [Results](#verified-benchmark-results) · [Architecture](#architecture) · [5-Line SDK](#5-line-vaaniguard-sdk) · [Quickstart](#quickstart) · [CLI & API](#cli--local-api-reference)
+[**Live Demo ↗**](https://vaanieval-wheat.vercel.app) · [**Launch Film ▶**](https://vaanieval-wheat.vercel.app/demo/vaanieval-launch.mp4) · [Product Tour](#product-tour) · [Results](#verified-benchmark-results) · [Architecture](#architecture) · [5-Line SDK](#5-line-vaaniguard-sdk) · [Quickstart](#quickstart)
 
 <br />
 
 <img src="docs/assets/hero-banner.png" alt="VaaniEval — Voice QA & Auto-Fix Copilot" width="100%" />
+
+</div>
+
+---
+
+## Launch Film (0:50)
+
+<div align="center">
+
+<a href="https://vaanieval-wheat.vercel.app/demo/vaanieval-launch.mp4">
+  <img src="docs/assets/launch-video-poster.png" alt="Watch VaaniEval 50-second 1080p Launch Film" width="100%" />
+</a>
+
+<sub>
+  <strong>50-second 1080p launch film</strong> narrated with Sarvam <code>bulbul:v4-flash</code> (48 kHz) ·
+  <a href="https://vaanieval-wheat.vercel.app/demo/vaanieval-launch.mp4"><strong>Watch 1080p MP4 ↗</strong></a> ·
+  <a href="web/public/demo/vaanieval-launch.mp4">Repo MP4 (6.97 MB)</a>
+</sub>
 
 </div>
 
