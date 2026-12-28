@@ -8,10 +8,16 @@ from typing import Optional
 
 _LOGO_SVG = (
     '<svg width="26" height="26" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">'
-    '<rect width="32" height="32" rx="7" fill="#18191d" stroke="#2d3139"/>'
-    '<path d="M7.5 10L16 23.5L24.5 10" stroke="#f0f2f5" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>'
-    '<path d="M12.2 10L16 16.4L19.8 10" stroke="#2f81f7" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>'
-    "</svg>"
+    '<defs><mask id="vslice"><rect width="32" height="32" fill="#fff"/>'
+    '<line x1="6" y1="22.8" x2="26" y2="12.6" stroke="#000" stroke-width="2.1"/></mask>'
+    '<clipPath id="vcap"><polygon points="19,4 28,4 28,12.5 19,17.2"/></clipPath></defs>'
+    '<rect width="32" height="32" rx="7.5" fill="#0b0c0e" stroke="#2d3139"/>'
+    '<g mask="url(#vslice)">'
+    '<rect x="7.5" y="14.5" width="4.4" height="11.5" rx="2.2" fill="#fff"/>'
+    '<rect x="13.8" y="10.2" width="4.4" height="15.8" rx="2.2" fill="#fff"/>'
+    '<rect x="20.1" y="6.0" width="4.4" height="20.0" rx="2.2" fill="#fff"/>'
+    '<rect x="20.1" y="6.0" width="4.4" height="20.0" rx="2.2" fill="#2f81f7" clip-path="url(#vcap)"/>'
+    "</g></svg>"
 )
 
 

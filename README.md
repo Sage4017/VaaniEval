@@ -1,10 +1,6 @@
 <div align="center">
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo-dark.svg" />
-  <source media="(prefers-color-scheme: light)" srcset="docs/assets/logo-light.svg" />
-  <img src="docs/assets/logo-light.svg" alt="VaaniEval logo" width="60" height="60" />
-</picture>
+<img src="docs/assets/logo.png" alt="VaaniEval logo" width="64" height="64" />
 
 # VaaniEval
 
