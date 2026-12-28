@@ -49,7 +49,7 @@ def run_calibration(
             penalty += 0.55
         if res["entity_mismatch"]:
             penalty += 0.55
-        if res["prosody_flip"]:
+        if res["question_mark_mismatch"] or res["acoustic_prosody_mismatch"]:
             penalty += 0.45
         vaani_badness = min(1.0, f_wer + penalty)
 
@@ -71,6 +71,9 @@ def run_calibration(
                 "vanilla_pred_bad": bool(v_wer > 0.25),
                 "vaani_pred_bad": bool(res["is_failure"]),
                 "bucket": res["failure_bucket"].value,
+                "question_mark_mismatch": bool(res["question_mark_mismatch"]),
+                "acoustic_prosody_mismatch": bool(res["acoustic_prosody_mismatch"]),
+                "prosody_evidence_source": res["prosody_evidence_source"],
                 "deceptive_pass": bool(res["deceptive_pass"]),
                 "note": c.note,
             }

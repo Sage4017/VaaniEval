@@ -48,6 +48,7 @@ import {
 } from "@/components/ui/table";
 import { TextScramble } from "@/components/ui/text-scramble";
 import { cn } from "@/lib/utils";
+import { scoreAudioInBrowser } from "@/lib/clientGuard";
 import type {
   CalibrationReport,
   EvalResult,
@@ -286,22 +287,29 @@ export default function App() {
 
   async function handleFilePredict(file: File) {
     setLiveErr("");
-    if (!liveMode) {
-      setLiveErr("Static preview active. Run `vaanieval serve` locally to score uploaded audio files.");
-      return;
-    }
     setLiveBusy(true);
     try {
-      const fd = new FormData();
-      fd.append("file", file);
-      fd.append("text", liveText);
-      fd.append("prev_turn", livePrev);
-      fd.append("language", liveLang);
-      fd.append("cost_fn", String(costFn));
-      fd.append("cost_fp", "1");
-      const resp = await fetch("/api/predict", { method: "POST", body: fd });
-      if (!resp.ok) throw new Error(await resp.text());
-      setLiveResult(await resp.json());
+      if (liveMode) {
+        const fd = new FormData();
+        fd.append("file", file);
+        fd.append("text", liveText);
+        fd.append("prev_turn", livePrev);
+        fd.append("language", liveLang);
+        fd.append("cost_fn", String(costFn));
+        fd.append("cost_fp", "1");
+        const resp = await fetch("/api/predict", { method: "POST", body: fd });
+        if (!resp.ok) throw new Error(await resp.text());
+        setLiveResult(await resp.json());
+      } else {
+        const res = await scoreAudioInBrowser(file, {
+          filename: file.name,
+          text: liveText,
+          language: liveLang,
+          costFn,
+          costFp: 1,
+        });
+        setLiveResult(res);
+      }
     } catch (e: unknown) {
       setLiveErr(String(e instanceof Error ? e.message : e));
     } finally {
@@ -316,22 +324,30 @@ export default function App() {
       setRecording(false);
       return;
     }
-    if (!liveMode) {
-      setLiveErr("Live microphone scoring requires local FastAPI (`vaanieval serve`). You can still test any bundled clip below.");
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+      setLiveErr("Microphone recording is not supported in this browser. Try uploading a .wav or .mp3 file instead.");
       return;
     }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       chunksRef.current = [];
-      const mr = new MediaRecorder(stream);
+      const preferredTypes = ["audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus", "audio/mp4"];
+      const mimeType = preferredTypes.find((t) => MediaRecorder.isTypeSupported?.(t)) ?? "";
+      const mr = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
       mediaRecRef.current = mr;
       mr.ondataavailable = (ev) => {
         if (ev.data.size > 0) chunksRef.current.push(ev.data);
       };
       mr.onstop = async () => {
         stream.getTracks().forEach((t) => t.stop());
-        const blob = new Blob(chunksRef.current, { type: "audio/webm" });
-        await handleFilePredict(new File([blob], "mic_capture.webm", { type: "audio/webm" }));
+        const type = mr.mimeType || mimeType || "audio/webm";
+        const ext = type.includes("mp4") ? "m4a" : type.includes("ogg") ? "ogg" : "webm";
+        const blob = new Blob(chunksRef.current, { type });
+        if (blob.size === 0) {
+          setLiveErr("No audio captured. Please try speaking a bit longer.");
+          return;
+        }
+        await handleFilePredict(new File([blob], `mic_capture.${ext}`, { type }));
       };
       mr.start();
       setRecording(true);
@@ -1127,7 +1143,7 @@ export default function App() {
             <CardHeader>
               <CardTitle className="text-sm font-semibold">Live Clip Tester (τ* = {tau.toFixed(2)})</CardTitle>
               <CardDescription className="text-xs">
-                Upload audio, record live via microphone (local mode), or test any bundled real call.
+                Upload audio, record live via microphone (works in-browser), or test any bundled real call.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
@@ -1159,7 +1175,7 @@ export default function App() {
                   {liveBusy ? "Analyzing audio..." : "Choose an audio file (.wav, .mp3, .webm)"}
                 </div>
                 <div className="mt-0.5 text-[11px] text-ink-faint">
-                  {liveMode ? "Runs local /api/predict" : "Start locally with: vaanieval serve"}
+                  {liveMode ? "Runs local /api/predict" : "Runs in-browser acoustic check (no backend upload)"}
                 </div>
                 <input
                   type="file"

@@ -179,8 +179,198 @@ def word_error_rate(ref_tokens: list[str], hyp_tokens: list[str]) -> float:
 
 
 def extract_numbers(tokens: list[str]) -> list[str]:
-    """Extract numeric tokens (e.g. amounts, dosages, IDs, times)."""
+    """Extract numeric tokens in original utterance order (do NOT sort)."""
     return [t for t in tokens if any(c.isdigit() for c in t)]
+
+
+_FIELD_CUES: dict[str, tuple[str, ...]] = {
+    "otp": ("otp", "ओटीपी"),
+    "code": ("code", "verification", "pin", "पिन", "कोड"),
+    "backup_code": ("backup", "recovery", "बैकअप"),
+    "amount": ("amount", "rs", "inr", "rupees", "rupaye", "emi", "bill", "balance", "payment", "refund", "राशि", "बैलेंस", "बिल"),
+    "dosage": ("ml", "mg", "syrup", "dose", "dosage", "tablet", "dawai", "खुराक", "दवाई"),
+    "weight": ("kg", "g", "gram", "kilo", "वजन"),
+    "time": ("baje", "time", "meeting", "pm", "am", "बजे", "समय"),
+    "date": ("date", "march", "april", "may", "june", "july", "aug", "sep", "oct", "nov", "dec", "jan", "feb", "तारीख"),
+    "flat": ("flat", "house", "room", "floor", "फ्लैट"),
+    "ticket": ("ticket", "order", "id", "account", "टिकट", "ऑर्डर"),
+}
+
+
+def _infer_numeric_field(tokens: list[str], idx: int) -> Optional[str]:
+    """Infer a local semantic field label for a numeric token from nearby words."""
+    left = tokens[max(0, idx - 3) : idx]
+    right = tokens[idx + 1 : min(len(tokens), idx + 3)]
+    window = left + right
+    # Check multi-word cue first (e.g. "backup code")
+    if "backup" in left or "recovery" in left:
+        return "backup_code"
+    for field, cues in _FIELD_CUES.items():
+        if field == "backup_code":
+            continue
+        if any(w in cues for w in window):
+            return field
+    return None
+
+
+def _extract_typed_slots(tokens: list[str]) -> list[dict[str, str]]:
+    """Extract ordered numeric/entity slots preserving field association and position."""
+    slots: list[dict[str, str]] = []
+    for idx, tok in enumerate(tokens):
+        if any(c.isdigit() for c in tok):
+            field = _infer_numeric_field(tokens, idx) or f"pos_{len(slots)}"
+            slots.append({"field": field, "value": tok, "position": str(idx)})
+    return slots
+
+
+def _find_value_for_field_in_tokens(tokens: list[str], field: str, expected_val: str) -> Optional[str]:
+    """Find the numeric value associated with a given semantic field in hypothesis tokens."""
+    norm_field = field.strip().lower().replace(" ", "_")
+    cues = _FIELD_CUES.get(norm_field, (norm_field,) + tuple(norm_field.split("_")))
+    candidates: list[tuple[int, str]] = []
+    for idx, tok in enumerate(tokens):
+        if not any(c.isdigit() for c in tok):
+            continue
+        left = tokens[max(0, idx - 3) : idx]
+        right = tokens[idx + 1 : min(len(tokens), idx + 2)]
+        # Prefer cue immediately before the value
+        if any(w in cues for w in left):
+            candidates.append((0, tok))
+        elif any(w in cues for w in right):
+            candidates.append((1, tok))
+    if not candidates:
+        return None
+    candidates.sort(key=lambda x: x[0])
+    # If multiple values share the same field window, check if expected_val is present
+    for _, val in candidates:
+        if val == expected_val:
+            return val
+    return candidates[0][1]
+
+
+def match_critical_entities(
+    ref_tokens: list[str],
+    hyp_tokens: list[str],
+    critical_entities: Optional[list[dict[str, str]]] = None,
+) -> dict[str, object]:
+    """Order- and field-aware critical value matching (never sorts numbers blindly).
+
+    Detects and reports distinctly:
+    - swapped_slots: two different critical values exchanged between fields/positions
+    - missing_values: expected values absent from hypothesis
+    - extra_values: unexpected numeric values added in hypothesis
+    """
+    from collections import Counter
+
+    ref_nums = extract_numbers(ref_tokens)
+    hyp_nums = extract_numbers(hyp_tokens)
+
+    swapped_slots: list[dict[str, str]] = []
+    missing_values: list[dict[str, str]] = []
+    extra_values: list[dict[str, str]] = []
+    mismatched_slots: list[dict[str, str]] = []
+
+    if critical_entities:
+        # Support both {"field": ..., "value": ...} and legacy {"type": ..., "canonical_value": ...}
+        expected_slots: list[tuple[str, str]] = []
+        for i, ent in enumerate(critical_entities):
+            field = str(ent.get("field") or ent.get("type") or f"slot_{i}").strip()
+            raw_val = str(ent.get("value") if ent.get("value") is not None else ent.get("canonical_value", "")).strip()
+            norm_val = " ".join(normalize_indic(raw_val))
+            if norm_val:
+                expected_slots.append((field, norm_val))
+
+        hyp_joined = " ".join(hyp_tokens)
+        ref_val_set = Counter(v for _, v in expected_slots)
+        hyp_num_counts = Counter(hyp_nums)
+
+        found_by_field: dict[str, Optional[str]] = {}
+        for field, exp_val in expected_slots:
+            if any(c.isdigit() for c in exp_val):
+                found_val = _find_value_for_field_in_tokens(hyp_tokens, field, exp_val)
+                found_by_field[field] = found_val
+                if found_val is None:
+                    # Value might still be present without cue (or swapped into another field)
+                    if hyp_num_counts[exp_val] == 0:
+                        missing_values.append({"field": field, "expected": exp_val})
+                    else:
+                        mismatched_slots.append({"field": field, "expected": exp_val, "actual": "unmatched_position"})
+                elif found_val != exp_val:
+                    if found_val in ref_val_set:
+                        swapped_slots.append({"field": field, "expected": exp_val, "actual": found_val})
+                    else:
+                        mismatched_slots.append({"field": field, "expected": exp_val, "actual": found_val})
+            else:
+                # Non-numeric entity slot (e.g. medicine brand, locality)
+                if exp_val not in hyp_joined:
+                    missing_values.append({"field": field, "expected": exp_val})
+
+        # Track extra numeric values not accounted for by expected slots
+        expected_num_counts = Counter(v for _, v in expected_slots if any(c.isdigit() for c in v))
+        for val, cnt in (hyp_num_counts - expected_num_counts).items():
+            for _ in range(cnt):
+                extra_values.append({"field": "unassigned", "actual": val})
+
+        # Also catch ordering swaps if numeric list order changed even when cues were ambiguous
+        if not swapped_slots and not missing_values and not extra_values and not mismatched_slots:
+            if ref_nums and hyp_nums and ref_nums != hyp_nums:
+                if Counter(ref_nums) == Counter(hyp_nums):
+                    for idx, (rv, hv) in enumerate(zip(ref_nums, hyp_nums)):
+                        if rv != hv:
+                            swapped_slots.append({"field": f"pos_{idx}", "expected": rv, "actual": hv})
+    else:
+        # No explicit slot schema: compare numeric tokens in order & multiplicity (NEVER sorted!)
+        ref_counts = Counter(ref_nums)
+        hyp_counts = Counter(hyp_nums)
+
+        for val, cnt in (ref_counts - hyp_counts).items():
+            for _ in range(cnt):
+                missing_values.append({"field": "numeric", "expected": val})
+        for val, cnt in (hyp_counts - ref_counts).items():
+            for _ in range(cnt):
+                extra_values.append({"field": "numeric", "actual": val})
+
+        # Same multiset of numbers, different order -> swap!
+        if ref_nums and hyp_nums and ref_nums != hyp_nums and ref_counts == hyp_counts:
+            ref_slots = _extract_typed_slots(ref_tokens)
+            for idx, (rv, hv) in enumerate(zip(ref_nums, hyp_nums)):
+                if rv != hv:
+                    fld = ref_slots[idx]["field"] if idx < len(ref_slots) else f"pos_{idx}"
+                    swapped_slots.append({"field": fld, "expected": rv, "actual": hv})
+        elif ref_nums and hyp_nums and not missing_values and not extra_values and ref_nums != hyp_nums:
+            for idx, (rv, hv) in enumerate(zip(ref_nums, hyp_nums)):
+                if rv != hv:
+                    mismatched_slots.append({"field": f"pos_{idx}", "expected": rv, "actual": hv})
+
+    entity_mismatch = bool(swapped_slots or missing_values or extra_values or mismatched_slots)
+    return {
+        "entity_mismatch": entity_mismatch,
+        "ordered_numbers_ref": ref_nums,
+        "ordered_numbers_hyp": hyp_nums,
+        "swapped_slots": swapped_slots,
+        "missing_values": missing_values,
+        "extra_values": extra_values,
+        "mismatched_slots": mismatched_slots,
+    }
+
+
+def detect_acoustic_prosody_mismatch(
+    is_question_ref: bool,
+    prosody: Optional[ProsodyFeatures],
+    min_voicing_conf: float = 0.45,
+) -> bool:
+    """Detect acoustic prosody mismatch strictly from F0 contour features (NOT punctuation).
+
+    Flags only when voicing confidence is adequate and the acoustic terminal F0 contour
+    strongly contradicts the reference question/statement polarity:
+    - Reference is a question, but audio has strongly falling terminal F0 (slope <= -3.0 st/s, end <= -1.5 st)
+    - Reference is a statement, but audio has strongly rising terminal F0 (slope >= +3.0 st/s, end >= +1.5 st)
+    """
+    if prosody is None or prosody.voicing_confidence < min_voicing_conf:
+        return False
+    if is_question_ref:
+        return bool(prosody.f0_terminal_slope_st_s <= -3.0 and prosody.f0_end_to_median_st <= -1.5)
+    return bool(prosody.f0_terminal_slope_st_s >= 3.0 and prosody.f0_end_to_median_st >= 1.5)
 
 
 def is_hallucination_loop(text: str) -> bool:
@@ -268,15 +458,20 @@ def score_pair(
     is_question_hyp: Optional[bool] = None,
     error_type: Optional[str] = None,
     spectral: Optional[SpectralFeatures] = None,
+    prosody: Optional[ProsodyFeatures] = None,
     fair_wer_threshold: float = 0.25,
 ) -> dict[str, object]:
-    """Full Beyond-WER grading + 5-bucket Failure Triage classification."""
+    """Full Beyond-WER grading + 6-status Failure Triage classification."""
     if error_type:
         return {
             "vanilla_wer": 1.0,
             "fair_wer": 1.0,
             "negation_mismatch": False,
             "entity_mismatch": False,
+            "entity_report": {},
+            "question_mark_mismatch": False,
+            "acoustic_prosody_mismatch": False,
+            "prosody_evidence_source": None,
             "prosody_flip": False,
             "failure_bucket": FailureBucket.SYSTEM_FAULT,
             "is_failure": True,
@@ -302,23 +497,29 @@ def score_pair(
     neg_hyp = has_negation(hyp_text)
     negation_mismatch = (neg_ref != neg_hyp)
 
-    # Numeric/unit mismatch (general — dosages, amounts, times, IDs, dates)
-    ref_nums = sorted(extract_numbers(ref_n))
-    hyp_nums = sorted(extract_numbers(hyp_n))
-    entity_mismatch = (ref_nums != hyp_nums) if ref_nums else False
-    if critical_entities and not entity_mismatch:
-        hyp_joined = " ".join(hyp_n)
-        for ent in critical_entities:
-            val = " ".join(normalize_indic(ent.get("canonical_value", "")))
-            if val and val not in hyp_joined:
-                entity_mismatch = True
-                break
+    # Order- and field-aware critical entity/slot matching (replaces sorted-number comparison)
+    entity_report = match_critical_entities(ref_n, hyp_n, critical_entities=critical_entities)
+    entity_mismatch = bool(entity_report["entity_mismatch"])
 
     if is_question_ref is None:
         is_question_ref = ("?" in (ref_text or ""))
     if is_question_hyp is None:
         is_question_hyp = ("?" in (hyp_text or ""))
-    prosody_flip = bool(is_question_ref != is_question_hyp)
+
+    # Separate text/punctuation mismatch from audio-derived acoustic prosody mismatch
+    question_mark_mismatch = bool(is_question_ref != is_question_hyp)
+    acoustic_prosody_mismatch = detect_acoustic_prosody_mismatch(bool(is_question_ref), prosody)
+    if question_mark_mismatch and acoustic_prosody_mismatch:
+        prosody_evidence_source: Optional[str] = "both"
+    elif acoustic_prosody_mismatch:
+        prosody_evidence_source = "acoustic_f0"
+    elif question_mark_mismatch:
+        prosody_evidence_source = "text_punctuation"
+    else:
+        prosody_evidence_source = None
+
+    # A punctuation-only difference must NOT be reported as an acoustic prosody flip.
+    prosody_flip = acoustic_prosody_mismatch
 
     hallucination_loop = is_hallucination_loop(hyp_text) and not is_hallucination_loop(ref_text)
     silence_hallucination = bool(spectral is not None and spectral.rms_db < -42.0 and len((hyp_text or "").strip()) >= 3)
@@ -326,7 +527,8 @@ def score_pair(
     meaning_broken = (
         negation_mismatch
         or entity_mismatch
-        or prosody_flip
+        or question_mark_mismatch
+        or acoustic_prosody_mismatch
         or hallucination_loop
         or silence_hallucination
         or (fair_wer > fair_wer_threshold)
@@ -337,9 +539,29 @@ def score_pair(
     if negation_mismatch:
         reasons.append("Negation/polarity flipped (e.g. dropped 'mat'/'nahi'/'not').")
     if entity_mismatch:
-        reasons.append(f"Number/entity mismatch: ref={ref_nums} vs hyp={hyp_nums}.")
-    if prosody_flip:
-        reasons.append(f"Question vs statement flip: ref={'?' if is_question_ref else '.'} vs hyp={'?' if is_question_hyp else '.'}.")
+        parts = []
+        if entity_report["swapped_slots"]:
+            parts.append(f"swapped={entity_report['swapped_slots']}")
+        if entity_report["missing_values"]:
+            parts.append(f"missing={entity_report['missing_values']}")
+        if entity_report["extra_values"]:
+            parts.append(f"extra={entity_report['extra_values']}")
+        if entity_report["mismatched_slots"]:
+            parts.append(f"mismatched={entity_report['mismatched_slots']}")
+        detail = ", ".join(parts) if parts else (
+            f"ref={entity_report['ordered_numbers_ref']} vs hyp={entity_report['ordered_numbers_hyp']}"
+        )
+        reasons.append(f"Critical entity/number mismatch ({detail}).")
+    if question_mark_mismatch:
+        reasons.append(
+            f"Question-mark mismatch (text punctuation, not acoustic prosody): "
+            f"ref={'?' if is_question_ref else '.'} vs hyp={'?' if is_question_hyp else '.'}."
+        )
+    if acoustic_prosody_mismatch and prosody is not None:
+        reasons.append(
+            f"Acoustic prosody mismatch (F0-derived): terminal slope {prosody.f0_terminal_slope_st_s:+.2f} st/s, "
+            f"end offset {prosody.f0_end_to_median_st:+.2f} st (voicing={prosody.voicing_confidence:.2f})."
+        )
     if hallucination_loop:
         reasons.append("ASR hallucination repetition loop detected in transcript.")
     if silence_hallucination:
@@ -347,7 +569,7 @@ def score_pair(
     if fair_wer > fair_wer_threshold:
         reasons.append(f"Fair WER {fair_wer*100:.0f}% exceeds {fair_wer_threshold*100:.0f}% threshold.")
 
-    # 5-bucket triage classification
+    # Triage classification (6 statuses: PASS, HARMLESS_DRIFT + 4 failure buckets)
     if not meaning_broken:
         if vanilla_wer >= 0.20 and fair_wer <= 0.12:
             bucket = FailureBucket.HARMLESS_DRIFT
@@ -356,9 +578,12 @@ def score_pair(
         else:
             bucket = FailureBucket.PASS
             fix = "No action needed — route via fast default path."
-    elif prosody_flip and not entity_mismatch and not negation_mismatch and fair_wer <= fair_wer_threshold:
+    elif (question_mark_mismatch or acoustic_prosody_mismatch) and not entity_mismatch and not negation_mismatch and fair_wer <= fair_wer_threshold:
         bucket = FailureBucket.PROSODY_FLIP
-        fix = "Enable VaaniGuard F0 + prev_turn confirmation before acting on ambiguous turns."
+        if acoustic_prosody_mismatch:
+            fix = "Review F0 contour + prev_turn context and trigger VaaniGuard confirmation."
+        else:
+            fix = "Question-mark punctuation mismatch (text-derived) — verify punctuation restoration and turn intent."
     elif silence_hallucination or (
         spectral is not None
         and (
@@ -371,7 +596,7 @@ def score_pair(
     ):
         bucket = FailureBucket.ACOUSTIC_FAIL
         if spectral is not None and spectral.snr_est_db < 14.0:
-            reasons.append(f"Low blind SNR (~{spectral.snr_est_db:.1f} dB).")
+            reasons.append(f"Low blind SNR estimate (~{spectral.snr_est_db:.1f} dB, proxy).")
         if spectral is not None and spectral.high_freq_ratio < 0.002:
             reasons.append(f"Heavily muffled high frequencies ({spectral.high_freq_ratio*100:.2f}% >3.4 kHz).")
         if spectral is not None and spectral.hum_50hz_zscore >= 4.0:
@@ -388,6 +613,10 @@ def score_pair(
         "fair_wer": round(fair_wer, 4),
         "negation_mismatch": bool(negation_mismatch),
         "entity_mismatch": bool(entity_mismatch),
+        "entity_report": entity_report,
+        "question_mark_mismatch": bool(question_mark_mismatch),
+        "acoustic_prosody_mismatch": bool(acoustic_prosody_mismatch),
+        "prosody_evidence_source": prosody_evidence_source,
         "prosody_flip": bool(prosody_flip),
         "failure_bucket": bucket,
         "is_failure": bool(meaning_broken),
@@ -416,6 +645,7 @@ def evaluate_result(
         is_question_hyp=is_q_hyp,
         error_type=transcription.error_type,
         spectral=spectral,
+        prosody=prosody,
     )
     return EvalResult(
         clip=clip,
@@ -426,6 +656,10 @@ def evaluate_result(
         fair_wer=float(scored["fair_wer"]),
         negation_mismatch=bool(scored["negation_mismatch"]),
         entity_mismatch=bool(scored["entity_mismatch"]),
+        entity_report=dict(scored["entity_report"]),  # type: ignore[arg-type]
+        question_mark_mismatch=bool(scored["question_mark_mismatch"]),
+        acoustic_prosody_mismatch=bool(scored["acoustic_prosody_mismatch"]),
+        prosody_evidence_source=scored["prosody_evidence_source"],  # type: ignore[arg-type]
         prosody_flip=bool(scored["prosody_flip"]),
         predicted_question=predicted_question,
         failure_bucket=scored["failure_bucket"],  # type: ignore[arg-type]

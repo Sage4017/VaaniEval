@@ -38,6 +38,42 @@ def _build_lr(c: float = 0.6) -> Pipeline:
     )
 
 
+def _build_group_cal_splits(
+    X: np.ndarray,
+    y: np.ndarray,
+    groups: np.ndarray,
+    n_splits: int = 3,
+) -> tuple[list[tuple[np.ndarray, np.ndarray]], str]:
+    """Build speaker-group-aware calibration CV splits (zero group overlap across train/val).
+
+    Uses StratifiedGroupKFold when every training fold retains both classes; otherwise
+    falls back to GroupKFold. Returns ([], "skipped") when fewer than 2 groups support
+    both classes in training folds.
+    """
+    uniq_g = np.unique(groups)
+    k = min(n_splits, len(uniq_g))
+    if k < 2 or len(np.unique(y)) < 2:
+        return ([], "skipped_insufficient_groups")
+
+    try:
+        splitter = StratifiedGroupKFold(n_splits=k)
+        splits = list(splitter.split(X, y, groups))
+        if all(len(np.unique(y[tr])) >= 2 for tr, _ in splits):
+            return (splits, "StratifiedGroupKFold")
+    except Exception:
+        pass
+
+    try:
+        splitter_gkf = GroupKFold(n_splits=k)
+        splits = list(splitter_gkf.split(X, y, groups))
+        if all(len(np.unique(y[tr])) >= 2 for tr, _ in splits):
+            return (splits, "GroupKFold")
+    except Exception:
+        pass
+
+    return ([], "skipped_single_class_fold")
+
+
 def _safe_oof_probs(
     X: np.ndarray,
     y: np.ndarray,
@@ -266,16 +302,25 @@ def train_acoustic_risk_model(
     z_all = scaler.transform(X)
     ood = LedoitWolf().fit(z_all)
 
-    # Apply Platt sigmoid calibration when class counts support CV folds
+    # Apply group-aware Platt sigmoid calibration (zero speaker-group leakage across folds)
     min_class = int(min(np.sum(y == 0), np.sum(y == 1)))
     deployed_model: Any = final_pipe
     platt_calibrated = False
-    if min_class >= 3:
-        cal_cv = min(3, min_class)
-        cal = CalibratedClassifierCV(estimator=_build_lr(0.5), method="sigmoid", cv=cal_cv)
+    cal_splits, cal_strategy = _build_group_cal_splits(X, y, groups, n_splits=min(3, min_class) if min_class >= 2 else 0)
+    if cal_splits:
+        cal = CalibratedClassifierCV(estimator=_build_lr(0.5), method="sigmoid", cv=cal_splits)
         cal.fit(X, y)
         deployed_model = cal
         platt_calibrated = True
+
+    calibration_info = {
+        "method": "sigmoid" if platt_calibrated else "none",
+        "calibrated": platt_calibrated,
+        "cv_strategy": cal_strategy,
+        "group_key": "group_id",
+        "n_splits": len(cal_splits),
+        "seed": 42,
+    }
 
     joblib.dump(
         {
@@ -286,9 +331,13 @@ def train_acoustic_risk_model(
             "features": SPECTRAL_FEATURE_NAMES,
             "label_source": label_source,
             "platt_calibrated": platt_calibrated,
+            "calibration": calibration_info,
         },
         str(out / "failure_predictor.joblib"),
     )
+    from vaanieval.guard import export_portable_weights
+
+    export_portable_weights(out, out / "model_weights.json")
 
     coefs = base_clf.coef_[0]
     feat_weights = [
@@ -305,6 +354,7 @@ def train_acoustic_risk_model(
         "n_groups": int(len(np.unique(groups))),
         "n_eff": round(effective_sample_size(groups), 1),
         "cv_folds": int(k_folds),
+        "calibration": calibration_info,
         "selected_model": "LogisticRegression (StandardScaler, balanced)" if auc_lr["auc"] >= auc_rf["auc"] else "LogisticRegression (deployed; RF challenger logged)",
         "metrics": {
             "fourier_lr": {**auc_lr, "brier": round(bss_lr["brier"], 4), "bss": round(bss_lr["bss"], 4), "ece": round(ece_lr, 4)},

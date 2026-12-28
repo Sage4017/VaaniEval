@@ -21,6 +21,10 @@ jobs:
         run: vaanieval calibrate --out runs/ci_calibration.json
       - name: 3-state statistical regression gate (exit 1 on significant regression)
         run: vaanieval compare runs/sarvam_baseline.json runs/sarvam_autofix_codemix.json --min-practical-drop 0.02
+      - name: Validate blind SNR proxy estimate (synthetic control harness)
+        run: python scripts/validate_snr.py
+      - name: Record VaaniGuard CPU latency benchmark (informational)
+        run: python scripts/bench_guard.py --runs 25 --warmup 3
 
   web-build:
     runs-on: ubuntu-latest

@@ -109,6 +109,10 @@ class EvalResult(BaseModel):
     fair_wer: Optional[float] = None
     negation_mismatch: bool = False
     entity_mismatch: bool = False
+    entity_report: dict[str, Any] = Field(default_factory=dict)
+    question_mark_mismatch: bool = False
+    acoustic_prosody_mismatch: bool = False
+    prosody_evidence_source: Optional[str] = None
     prosody_flip: bool = False
     predicted_question: Optional[bool] = None
     question_prob: Optional[float] = None
@@ -141,6 +145,7 @@ class GuardDecision(BaseModel):
     reasons: list[str] = Field(default_factory=list)
     suggested_reply: str = ""
     language: str = "hi-IN"
+    verification_scope: str = "acoustic_and_conversational_risk_only"
 
 
 class ConfidenceInterval(BaseModel):
