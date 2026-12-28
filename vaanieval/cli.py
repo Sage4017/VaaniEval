@@ -8,6 +8,8 @@ import sys
 from pathlib import Path
 
 from vaanieval.adapters.sarvam import SarvamClient, SarvamSTTAdapter
+from vaanieval.adapters.webhook import WebhookAdapter
+from vaanieval.adapters.whisper_local import WhisperLocalAdapter
 from vaanieval.autofix import compare_paired_runs, extract_keyterm_fixes
 from vaanieval.cache import APICache
 from vaanieval.calibrate import run_calibration
@@ -66,6 +68,13 @@ def _cmd_run(args: argparse.Namespace) -> int:
             print("SARVAM_API_KEY not set — running analysis-only mode (Fourier + F0 + triage).", file=sys.stderr)
         else:
             adapter = SarvamSTTAdapter(client, model="saaras:v4")
+    elif args.target == "webhook":
+        if not args.webhook_url:
+            print("--webhook-url is required when --target webhook is selected.", file=sys.stderr)
+            return 2
+        adapter = WebhookAdapter(args.webhook_url)
+    elif args.target == "whisper":
+        adapter = WhisperLocalAdapter(model_size=args.whisper_size)
 
     kt_override = None
     if args.keyterms_file:
@@ -134,7 +143,18 @@ def _cmd_autofix(args: argparse.Namespace) -> int:
 
 
 def _cmd_triage(args: argparse.Namespace) -> int:
-    results = [EvalResult(**r) for r in json.loads(Path(args.run).read_text(encoding="utf-8")).get("results", [])]
+    run_path = Path(args.run)
+    if not run_path.exists():
+        print(f"Run file not found: {run_path}", file=sys.stderr)
+        return 1
+    if args.top <= 0:
+        print("--top must be a positive integer.", file=sys.stderr)
+        return 2
+    data = json.loads(run_path.read_text(encoding="utf-8"))
+    if not isinstance(data, dict) or not isinstance(data.get("results"), list):
+        print(f"Invalid eval run JSON (missing 'results' list): {run_path}", file=sys.stderr)
+        return 1
+    results = [EvalResult(**r) for r in data["results"]]
     ranked = rank_calls_for_review(results, top_n=args.top)
     items = [
         {
@@ -173,7 +193,8 @@ def _cmd_report(args: argparse.Namespace) -> int:
     run_payload = json.loads(Path(args.run).read_text(encoding="utf-8"))
     cal = json.loads(Path(args.calibration).read_text(encoding="utf-8")) if args.calibration and Path(args.calibration).exists() else None
     mc = json.loads(Path(args.model_card).read_text(encoding="utf-8")) if args.model_card and Path(args.model_card).exists() else None
-    out = render_html_report(run_payload, out_path=args.html, calibration=cal, model_card=mc)
+    ab = json.loads(Path(args.ablation).read_text(encoding="utf-8")) if args.ablation and Path(args.ablation).exists() else None
+    out = render_html_report(run_payload, out_path=args.html, calibration=cal, model_card=mc, three_arm=ab)
     print(f"Wrote standalone HTML report -> {out}")
     return 0
 
@@ -199,9 +220,11 @@ def main() -> None:
     pf.add_argument("--out", default="data/manifest.jsonl")
     pf.set_defaults(func=_cmd_fetch)
 
-    pr = sub.add_parser("run", help="Analyze real audio + optional Sarvam ASR evaluation")
+    pr = sub.add_parser("run", help="Analyze real audio + optional ASR evaluation (sarvam/webhook/whisper)")
     pr.add_argument("--manifest", default="data/manifest.jsonl")
-    pr.add_argument("--target", choices=["analysis-only", "sarvam"], default="analysis-only")
+    pr.add_argument("--target", choices=["analysis-only", "sarvam", "webhook", "whisper"], default="analysis-only")
+    pr.add_argument("--webhook-url", default="")
+    pr.add_argument("--whisper-size", default="small")
     pr.add_argument("--mode", default="transcribe")
     pr.add_argument("--limit", type=int, default=0)
     pr.add_argument("--dry-run", action="store_true")
@@ -255,6 +278,7 @@ def main() -> None:
     prp.add_argument("run")
     prp.add_argument("--calibration", default="runs/calibration.json")
     prp.add_argument("--model-card", default="models/model_card.json")
+    prp.add_argument("--ablation", default="web/public/demo/three_arm_ablation.json")
     prp.add_argument("--html", default="out/report.html")
     prp.set_defaults(func=_cmd_report)
 

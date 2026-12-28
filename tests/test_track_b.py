@@ -269,3 +269,195 @@ def test_guard_parallel_runs_spectral_only_once(tmp_path: Path):
     assert spy.call_count == 1
     assert decision.action.value in ("PROCEED", "CONFIRM", "RETRY", "ESCALATE")
 
+
+def test_sarvam_client_fault_suite_500_503_timeout_retry_after_and_tts_cache(tmp_path: Path):
+    import httpx
+    from vaanieval.adapters.sarvam import mime_for_audio
+
+    assert mime_for_audio(Path("a.wav")) == "audio/wav"
+    assert mime_for_audio(Path("a.mp3")) == "audio/mpeg"
+    assert mime_for_audio(Path("a.webm")) == "audio/webm"
+    assert mime_for_audio(Path("a.m4a")) == "audio/mp4"
+    assert mime_for_audio(Path("a.ogg")) == "audio/ogg"
+    assert mime_for_audio(Path("a.flac")) == "audio/flac"
+
+    wav = tmp_path / "sample.webm"
+    wav.write_bytes(b"\x1a\x45\xdf\xa3" + b"\x00" * 64)
+
+    # ReadTimeout exhaustion must preserve error_type == "ReadTimeout" (matching fault_cases.yaml)
+    client_timeout = MagicMock()
+    client_timeout.__enter__.return_value = client_timeout
+    client_timeout.post.side_effect = httpx.ReadTimeout("timed out")
+    with patch("vaanieval.adapters.sarvam.httpx.Client", return_value=client_timeout), patch("vaanieval.adapters.sarvam.time.sleep"):
+        sc = SarvamClient(api_key="test-key", max_retries=1)
+        res = sc.speech_to_text(wav, language_code="hi-IN")
+    assert res.error_type == "ReadTimeout"
+    assert res.http_status is None
+    assert client_timeout.post.call_count == 2
+
+    # HTTP 503 exhaustion -> HTTP_503
+    resp_503 = MagicMock(status_code=503, text="service unavailable", headers={})
+    client_503 = MagicMock()
+    client_503.__enter__.return_value = client_503
+    client_503.post.return_value = resp_503
+    with patch("vaanieval.adapters.sarvam.httpx.Client", return_value=client_503), patch("vaanieval.adapters.sarvam.time.sleep"):
+        sc = SarvamClient(api_key="test-key", max_retries=1)
+        res = sc.speech_to_text(wav, language_code="hi-IN")
+    assert res.error_type == "HTTP_503"
+    assert res.http_status == 503
+
+    # Retry-After header honored on HTTP 429
+    resp_429 = MagicMock(status_code=429, text="slow down", headers={"Retry-After": "1.25"})
+    resp_200 = MagicMock(status_code=200, headers={})
+    resp_200.json.return_value = {"transcript": "ok"}
+    client_429 = MagicMock()
+    client_429.__enter__.return_value = client_429
+    client_429.post.side_effect = [resp_429, resp_200]
+    with patch("vaanieval.adapters.sarvam.httpx.Client", return_value=client_429), patch("vaanieval.adapters.sarvam.time.sleep") as mock_sleep:
+        sc = SarvamClient(api_key="test-key", max_retries=2)
+        res = sc.speech_to_text(wav, language_code="hi-IN")
+    assert res.http_status == 200
+    mock_sleep.assert_called_once_with(1.25)
+
+    # text_to_speech() caches in SQLite so 2nd call hits cache (0 network)
+    tts_resp = MagicMock(status_code=200, headers={})
+    tts_resp.json.return_value = {"audios": ["UklGRg=="]}
+    client_tts = MagicMock()
+    client_tts.__enter__.return_value = client_tts
+    client_tts.post.return_value = tts_resp
+    with APICache(tmp_path / "tts.sqlite3") as cache:
+        with patch("vaanieval.adapters.sarvam.httpx.Client", return_value=client_tts):
+            sc = SarvamClient(api_key="test-key", cache=cache)
+            out1 = sc.text_to_speech("namaste", target_language_code="hi-IN")
+            out2 = sc.text_to_speech("namaste", target_language_code="hi-IN")
+        assert out1["audios"] == ["UklGRg=="]
+        assert out2.get("cached") is True
+        assert client_tts.post.call_count == 1
+        assert cache.stats()["entries"] == 1
+
+
+def test_webhook_adapter_success_error_and_missing_file(tmp_path: Path):
+    from vaanieval.adapters.webhook import WebhookAdapter
+
+    adapter = WebhookAdapter("http://127.0.0.1:9999/stt", model_label="demo-hook")
+    missing = adapter.transcribe(tmp_path / "nope.wav")
+    assert missing.error_type == "FileNotFound"
+
+    wav = tmp_path / "call.wav"
+    wav.write_bytes(b"RIFF" + b"\x00" * 44)
+    resp_ok = MagicMock(status_code=200)
+    resp_ok.json.return_value = {"transcript": "refund approved"}
+    client_mock = MagicMock()
+    client_mock.__enter__.return_value = client_mock
+    client_mock.post.return_value = resp_ok
+    with patch("vaanieval.adapters.webhook.httpx.Client", return_value=client_mock):
+        res = adapter.transcribe(wav, language_code="hi-IN", keyterms=["refund"])
+    assert res.http_status == 200 and res.text == "refund approved" and res.provider == "webhook"
+
+    resp_err = MagicMock(status_code=502, text="bad gateway")
+    client_mock.post.return_value = resp_err
+    with patch("vaanieval.adapters.webhook.httpx.Client", return_value=client_mock):
+        res_err = adapter.transcribe(wav)
+    assert res_err.http_status == 502 and res_err.error_type == "HTTP_502"
+
+
+def test_fastapi_server_endpoints_validation_and_single_fft(tmp_path: Path):
+    import io
+    import numpy as np
+    import soundfile as sf
+    from fastapi.testclient import TestClient
+    from vaanieval import server as srv
+    from vaanieval.spectral import analyze_spectral as real_analyze
+
+    # Verify null-byte guard in _safe_resolve_under
+    assert _safe_resolve_under(tmp_path, "ok\x00.json") is None
+    assert _safe_resolve_under(tmp_path, ".") is None
+
+    client = TestClient(srv.app)
+
+    r_health = client.get("/api/health")
+    assert r_health.status_code == 200
+    assert r_health.json()["mode"] == "live"
+
+    r_runs = client.get("/api/runs")
+    assert r_runs.status_code == 200
+    assert isinstance(r_runs.json()["runs"], list)
+
+    # Path traversal & bad extensions rejected
+    assert client.get("/api/runs/..%2F.env").status_code == 404
+    assert client.get("/api/audio/..%2Fetc/clip.wav").status_code in (400, 404)
+    assert client.get("/api/audio/bad..id/clip.wav").status_code == 400
+    assert client.get("/api/audio/baseline/malware.exe").status_code == 400
+
+    # Validation checks on /api/predict and /api/transcribe
+    assert client.post("/api/predict", files={"file": ("bad.exe", b"abc", "application/octet-stream")}).status_code == 400
+    assert client.post("/api/predict", files={"file": ("empty.wav", b"", "audio/wav")}).status_code == 400
+    assert client.post("/api/predict", data={"cost_fn": "-1"}, files={"file": ("a.wav", b"123", "audio/wav")}).status_code == 400
+    assert client.post("/api/transcribe", data={"mode": "invalid_mode"}, files={"file": ("a.wav", b"123", "audio/wav")}).status_code == 400
+
+    # Real tiny WAV -> 200 and analyze_spectral runs ONCE (not twice!)
+    buf = io.BytesIO()
+    t = np.linspace(0, 0.8, 12800, endpoint=False)
+    sf.write(buf, (0.2 * np.sin(2 * np.pi * 210 * t)).astype(np.float32), 16000, format="WAV")
+    wav_bytes = buf.getvalue()
+
+    with patch("vaanieval.server.analyze_spectral", wraps=real_analyze) as spy:
+        resp = client.post(
+            "/api/predict",
+            data={"text": "refund approved", "prev_turn": "Your refund was processed.", "language": "hi-IN"},
+            files={"file": ("test.wav", wav_bytes, "audio/wav")},
+        )
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["decision"]["action"] in ("PROCEED", "CONFIRM", "RETRY", "ESCALATE")
+    assert len(body["psd_freqs_hz"]) == 64
+    assert spy.call_count == 1
+
+
+def test_cli_triage_and_html_report(tmp_path: Path):
+    import argparse
+    import json
+    from vaanieval.cli import _cmd_triage
+    from vaanieval.report import render_html_report
+
+    # Missing file -> exit 1; invalid --top -> exit 2
+    assert _cmd_triage(argparse.Namespace(run=str(tmp_path / "missing.json"), top=5, out="")) == 1
+    dummy_run = tmp_path / "run.json"
+    sample_payload = {
+        "summary": {"n": 1, "n_eff": 1.0, "n_groups": 1, "estimated_icc": 0.0, "acoustic_summary": {"median_snr_db": 22.0, "hum_detected_count": 0}, "failure_rate": {"rate": 1.0}},
+        "results": [
+            EvalResult(
+                clip=ClipRecord(id="c1", source_dataset="ds", group_id="g1", reference_text="cancel mat karo"),
+                transcription=TranscriptionResult(provider="sarvam", model="saaras:v4", text="cancel karo"),
+                fair_wer=0.3333,
+                vanilla_wer=0.3333,
+                failure_bucket=FailureBucket.LINGUISTIC_DOMAIN_FAIL,
+                is_failure=True,
+                deceptive_pass=True,
+                reasons=["Negation mismatch"],
+            ).model_dump()
+        ],
+    }
+    dummy_run.write_text(json.dumps(sample_payload), encoding="utf-8")
+    assert _cmd_triage(argparse.Namespace(run=str(dummy_run), top=0, out="")) == 2
+
+    out_triage = tmp_path / "triage.json"
+    assert _cmd_triage(argparse.Namespace(run=str(dummy_run), top=5, out=str(out_triage))) == 0
+    ranked = json.loads(out_triage.read_text(encoding="utf-8"))
+    assert len(ranked) == 1 and ranked[0]["id"] == "c1" and ranked[0]["rank"] == 1
+
+    html_path = render_html_report(
+        sample_payload,
+        out_path=tmp_path / "report.html",
+        three_arm={
+            "n_clips": 16,
+            "arm_a_default": {"mean_fair_wer": 0.312},
+            "arm_c_vaanieval_autofix": {"mean_fair_wer": 0.141},
+            "paired_tests": {"arm_c_vs_arm_a": {"p_value": 0.0012}},
+        },
+    )
+    html_text = html_path.read_text(encoding="utf-8")
+    assert "Fair WER (Raw)" in html_text
+    assert "3-Arm Auto-Fix Ablation" in html_text
+    assert "viewBox=\"0 0 32 32\"" in html_text
+

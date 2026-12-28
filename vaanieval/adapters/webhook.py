@@ -9,6 +9,7 @@ from typing import Optional
 import httpx
 
 from vaanieval.adapters.base import ASRAdapter
+from vaanieval.adapters.sarvam import mime_for_audio
 from vaanieval.schemas import TranscriptionResult
 
 
@@ -28,13 +29,15 @@ class WebhookAdapter(ASRAdapter):
         mode: str = "transcribe",
     ) -> TranscriptionResult:
         p = Path(audio_path)
+        if not p.exists():
+            return TranscriptionResult(provider=self.provider, model=self.model, error_type="FileNotFound", error_message=str(p), http_status=None)
         t0 = time.perf_counter()
         try:
             with open(p, "rb") as f, httpx.Client(timeout=self.timeout_s) as client:
                 resp = client.post(
                     self.endpoint_url,
                     data={"language_code": language_code, "mode": mode, "keyterms": ",".join(keyterms or [])},
-                    files={"file": (p.name, f, "audio/wav")},
+                    files={"file": (p.name, f, mime_for_audio(p))},
                 )
             ms = (time.perf_counter() - t0) * 1000.0
             if resp.status_code != 200:

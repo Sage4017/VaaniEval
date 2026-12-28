@@ -14,7 +14,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-0B0C0E.svg?style=flat-square)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11+-2F81F7.svg?style=flat-square)](pyproject.toml)
-[![Tests](https://img.shields.io/badge/pytest-17%2F17%20passed-22C55E.svg?style=flat-square)](tests/)
+[![Tests](https://img.shields.io/badge/pytest-21%2F21%20passed-22C55E.svg?style=flat-square)](tests/)
 [![Datasets: CC-BY-4.0](https://img.shields.io/badge/Datasets-CC--BY--4.0-64748B.svg?style=flat-square)](#datasets--reproducibility)
 [![Track: Open Initiative](https://img.shields.io/badge/Sarvam%20Hackathon-Open%20Initiative-0B0C0E.svg?style=flat-square)](#license--attribution)
 
@@ -164,7 +164,7 @@ For zero net latency overhead, run it concurrently with STT via `await guard.che
 ## Quickstart
 
 ```bash
-# 1. Install Python package & run offline verification suite (17 tests)
+# 1. Install Python package & run offline verification suite (21 tests)
 pip install -e ".[dev]"
 pytest -q
 
@@ -197,7 +197,7 @@ Import `Sage4017/VaaniEval` with **Root Directory = `web`** (`web/vercel.json` i
 | Command | Purpose |
 | :--- | :--- |
 | `vaanieval fetch` | Stream balanced Hindi/Marathi/Hinglish slices from ungated HF datasets |
-| `vaanieval run` | Run Fourier + `F0` + optional live `saaras:v4` sweep with credit cap & cache |
+| `vaanieval run` | Run Fourier + `F0` + optional ASR sweep (`--target sarvam\|webhook\|whisper`) with credit cap & cache |
 | `vaanieval triage --run <json> --top 10` | Rank top-N calls to inspect first (works zero-label) |
 | `vaanieval autofix` | Extract up to `50` ranked `saaras:v4` `keyterms` from failing turns |
 | `vaanieval calibrate` | Score VaaniEval vs Vanilla WER across `42` labeled adversarial traps |

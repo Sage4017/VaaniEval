@@ -23,6 +23,31 @@ from vaanieval.schemas import TranscriptionResult
 
 SARVAM_BASE_URL = "https://api.sarvam.ai"
 
+AUDIO_MIME_TYPES: dict[str, str] = {
+    ".wav": "audio/wav",
+    ".mp3": "audio/mpeg",
+    ".webm": "audio/webm",
+    ".m4a": "audio/mp4",
+    ".ogg": "audio/ogg",
+    ".flac": "audio/flac",
+}
+
+
+def mime_for_audio(path: Path) -> str:
+    return AUDIO_MIME_TYPES.get(path.suffix.lower(), "application/octet-stream")
+
+
+def _parse_retry_after(header_val: Optional[str]) -> Optional[float]:
+    if not header_val:
+        return None
+    try:
+        secs = float(header_val.strip())
+        if secs > 0:
+            return min(secs, 15.0)
+    except (ValueError, TypeError):
+        return None
+    return None
+
 
 class SarvamQuotaError(RuntimeError):
     """Raised on HTTP 402 so sweeps stop cleanly instead of silently dropping clips."""
@@ -69,25 +94,28 @@ class SarvamClient:
 
     def _post_with_retry(self, url: str, **kwargs: Any) -> httpx.Response:
         last_exc: Optional[Exception] = None
-        for attempt in range(self.max_retries + 1):
-            try:
-                with httpx.Client(timeout=self.timeout_s) as client:
+        with httpx.Client(timeout=self.timeout_s) as client:
+            for attempt in range(self.max_retries + 1):
+                try:
                     resp = client.post(url, headers=self._headers(), **kwargs)
-                if resp.status_code == 402:
-                    raise SarvamQuotaError("Sarvam HTTP 402: insufficient quota / credits exhausted.")
-                if resp.status_code in (429, 500, 502, 503, 504) and attempt < self.max_retries:
-                    delay = (0.7 * (2 ** attempt)) + random.uniform(0.0, 0.35)
-                    time.sleep(delay)
-                    continue
-                return resp
-            except SarvamQuotaError:
-                raise
-            except Exception as exc:
-                last_exc = exc
-                if attempt < self.max_retries:
-                    time.sleep((0.7 * (2 ** attempt)) + random.uniform(0.0, 0.35))
-                    continue
-        raise RuntimeError(f"Sarvam request failed after {self.max_retries + 1} attempts: {last_exc}")
+                    if resp.status_code == 402:
+                        raise SarvamQuotaError("Sarvam HTTP 402: insufficient quota / credits exhausted.")
+                    if resp.status_code in (429, 500, 502, 503, 504) and attempt < self.max_retries:
+                        retry_after = _parse_retry_after(getattr(resp, "headers", {}).get("Retry-After")) if resp.status_code == 429 else None
+                        delay = retry_after if retry_after is not None else ((0.7 * (2 ** attempt)) + random.uniform(0.0, 0.35))
+                        time.sleep(delay)
+                        continue
+                    return resp
+                except SarvamQuotaError:
+                    raise
+                except Exception as exc:
+                    last_exc = exc
+                    if attempt < self.max_retries:
+                        time.sleep((0.7 * (2 ** attempt)) + random.uniform(0.0, 0.35))
+                        continue
+        if last_exc is not None:
+            raise last_exc
+        raise RuntimeError(f"Sarvam request failed after {self.max_retries + 1} attempts")
 
     def speech_to_text(
         self,
@@ -131,7 +159,7 @@ class SarvamClient:
         t0 = time.perf_counter()
         try:
             with open(p, "rb") as f:
-                mime = "audio/wav" if p.suffix.lower() == ".wav" else "audio/mpeg"
+                mime = mime_for_audio(p)
                 resp = self._post_with_retry(
                     f"{self.base_url}/speech-to-text",
                     data=data,
@@ -190,15 +218,26 @@ class SarvamClient:
         return out
 
     def text_to_speech(self, text: str, target_language_code: str = "hi-IN", speaker: str = "aayan_hi_conversational", model: str = "bulbul:v4-flash") -> dict[str, Any]:
+        clipped = text[:2400]
+        params = {"tgt": target_language_code, "speaker": speaker}
+        cache_key = make_cache_key("sarvam", model, params, clipped)
+        if self.cache is not None:
+            hit = self.cache.get(cache_key)
+            if hit is not None:
+                return {**hit, "cached": True}
         if not self.configured:
             return {"error": "MissingAPIKey"}
         resp = self._post_with_retry(
             f"{self.base_url}/text-to-speech",
-            json={"text": text[:2400], "target_language_code": target_language_code, "speaker": speaker, "model": model},
+            json={"text": clipped, "target_language_code": target_language_code, "speaker": speaker, "model": model},
         )
         if resp.status_code != 200:
             return {"error": f"HTTP_{resp.status_code}", "detail": resp.text[:200]}
-        return resp.json()
+        body = resp.json()
+        est = round((len(clipped) / 1000.0) * EST_CREDITS_PER_1K_CHARS, 4)
+        if self.cache is not None:
+            self.cache.set(cache_key, "sarvam", model, body, estimated_credits=est)
+        return body
 
     def chat_judge(self, system_prompt: str, user_prompt: str, model: str = "sarvam-105b", temperature: float = 0.0) -> dict[str, Any]:
         params = {"sys": system_prompt[:200], "temp": temperature}

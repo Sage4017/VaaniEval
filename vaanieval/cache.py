@@ -38,10 +38,16 @@ def make_cache_key(provider: str, model: str, params: dict[str, Any], payload_ha
 
 
 class APICache:
-    def __init__(self, path: str | Path = DEFAULT_CACHE_PATH) -> None:
+    def __init__(self, path: str | Path = DEFAULT_CACHE_PATH, timeout_s: float = 30.0) -> None:
         self.path = Path(path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        self._conn = sqlite3.connect(str(self.path))
+        self._conn = sqlite3.connect(str(self.path), timeout=timeout_s, check_same_thread=False)
+        self._closed = False
+        try:
+            self._conn.execute("PRAGMA journal_mode=WAL;")
+            self._conn.execute("PRAGMA synchronous=NORMAL;")
+        except sqlite3.DatabaseError:
+            pass
         self._conn.execute(
             """
             CREATE TABLE IF NOT EXISTS api_cache (
@@ -57,6 +63,12 @@ class APICache:
         self._conn.commit()
         self.hits = 0
         self.misses = 0
+
+    def __enter__(self) -> "APICache":
+        return self
+
+    def __exit__(self, exc_type: Any, exc: Any, tb: Any) -> None:
+        self.close()
 
     def get(self, key: str) -> Optional[dict[str, Any]]:
         cur = self._conn.execute("SELECT response_json FROM api_cache WHERE cache_key = ?", (key,))
@@ -89,4 +101,6 @@ class APICache:
         }
 
     def close(self) -> None:
-        self._conn.close()
+        if not self._closed:
+            self._conn.close()
+            self._closed = True
