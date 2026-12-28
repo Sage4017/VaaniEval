@@ -1,4 +1,15 @@
-"""5-line VaaniGuard runtime SDK (< 50 ms CPU, zero LLM, zero network).
+"""VaaniGuard runtime acoustic & conversational risk guard (CPU, zero LLM, zero network).
+
+Scope & limitations:
+- VaaniGuard operates WITHOUT a reference transcript at inference time.
+- It CAN detect: low blind SNR (proxy), muffled high-frequency band, 50/100/150 Hz hum,
+  clipping, mid-sentence VAD cutoffs, silence hallucinations, ASR repetition loops,
+  OOD spectral profiles, and ambiguous intonation cues (from F0 + prev_turn context).
+- It CANNOT independently verify semantic transcript correctness (e.g., whether a spoken
+  OTP changed from "502" to "520" or whether a negation like "mat" was dropped) unless
+  an external reference transcript or equivalent semantic verification source is supplied.
+- Parallel execution via `check_parallel_with_stt` hides guard latency only when STT
+  latency exceeds guard latency; it does not guarantee zero added latency in every workload.
 
 Usage:
     from vaanieval import VaaniGuard
@@ -63,8 +74,122 @@ _PLAIN_REASONS = {
 }
 
 
+class _PortableLinearModel:
+    """Pure-NumPy linear/logistic model loaded from JSON weights (no pickle/sklearn drift)."""
+
+    def __init__(self, weights: dict[str, Any]) -> None:
+        self.mean = np.asarray(weights["scaler_mean"], dtype=np.float64)
+        self.scale = np.asarray(weights["scaler_scale"], dtype=np.float64)
+        self.coef = np.asarray(weights["coef"], dtype=np.float64)
+        self.intercept = float(weights["intercept"])
+        self.ood_loc = np.asarray(weights["ood_location"], dtype=np.float64)
+        self.ood_prec = np.asarray(weights["ood_precision"], dtype=np.float64)
+        self.features = list(weights.get("features", SPECTRAL_FEATURE_NAMES))
+        # Optional Platt calibration averages across group folds: list of {a, b}
+        self.platt_folds: list[dict[str, float]] = list(weights.get("platt_folds", []))
+
+    def transform(self, x: np.ndarray) -> np.ndarray:
+        safe_scale = np.where(self.scale == 0.0, 1.0, self.scale)
+        return (x - self.mean) / safe_scale
+
+    def predict_proba(self, x: np.ndarray) -> np.ndarray:
+        x_arr = np.asarray(x, dtype=np.float64)
+        if self.platt_folds:
+            fold_probs = []
+            for fold in self.platt_folds:
+                f_mean = np.asarray(fold["scaler_mean"], dtype=np.float64)
+                f_scale = np.where(np.asarray(fold["scaler_scale"], dtype=np.float64) == 0.0, 1.0, np.asarray(fold["scaler_scale"], dtype=np.float64))
+                f_coef = np.asarray(fold["coef"], dtype=np.float64)
+                f_int = float(fold["intercept"])
+                raw_logit = ((x_arr - f_mean) / f_scale) @ f_coef + f_int
+                cal_logit = float(fold["platt_a"]) * raw_logit + float(fold["platt_b"])
+                # sklearn SigmoidCalibration uses 1 / (1 + exp(a * f + b))
+                fold_probs.append(1.0 / (1.0 + np.exp(np.clip(cal_logit, -30.0, 30.0))))
+            p1 = np.mean(np.vstack(fold_probs), axis=0)
+        else:
+            z = self.transform(x_arr)
+            logit = z @ self.coef + self.intercept
+            p1 = 1.0 / (1.0 + np.exp(-np.clip(logit, -30.0, 30.0)))
+        return np.column_stack([1.0 - p1, p1])
+
+    def mahalanobis(self, z: np.ndarray) -> np.ndarray:
+        diff = np.asarray(z, dtype=np.float64) - self.ood_loc
+        return np.einsum("ij,jk,ik->i", diff, self.ood_prec, diff)
+
+
+def export_portable_weights(bundle_dir: str | Path, out_path: Optional[str | Path] = None) -> Path:
+    """Export an existing failure_predictor.joblib bundle to pickle-free model_weights.json."""
+    b = Path(bundle_dir)
+    joblib_path = b / "failure_predictor.joblib"
+    target = Path(out_path) if out_path else (b / "model_weights.json")
+    payload = joblib.load(str(joblib_path))
+    scaler = payload["scaler"]
+    base_clf = payload["base_clf"]
+    ood = payload["ood"]
+    pipe = payload.get("pipeline")
+
+    platt_folds: list[dict[str, Any]] = []
+    for cc in getattr(pipe, "calibrated_classifiers_", []):
+        est = getattr(cc, "estimator", None)
+        calibrators = getattr(cc, "calibrators", [])
+        if est is None or not calibrators or not hasattr(est, "named_steps"):
+            continue
+        f_scaler = est.named_steps.get("scaler")
+        f_clf = est.named_steps.get("clf")
+        cal = calibrators[0]
+        if f_scaler is None or f_clf is None or not hasattr(cal, "a_") or not hasattr(cal, "b_"):
+            continue
+        platt_folds.append(
+            {
+                "scaler_mean": [float(v) for v in f_scaler.mean_],
+                "scaler_scale": [float(v) for v in f_scaler.scale_],
+                "coef": [float(v) for v in f_clf.coef_[0]],
+                "intercept": float(f_clf.intercept_[0]),
+                "platt_a": float(cal.a_),
+                "platt_b": float(cal.b_),
+            }
+        )
+
+    data = {
+        "format": "vaanieval_portable_lr_v1",
+        "features": list(payload.get("features", SPECTRAL_FEATURE_NAMES)),
+        "label_source": payload.get("label_source", "unknown"),
+        "platt_calibrated": bool(payload.get("platt_calibrated", False)),
+        "scaler_mean": [float(v) for v in scaler.mean_],
+        "scaler_scale": [float(v) for v in scaler.scale_],
+        "coef": [float(v) for v in base_clf.coef_[0]],
+        "intercept": float(base_clf.intercept_[0]),
+        "ood_location": [float(v) for v in ood.location_],
+        "ood_precision": [[float(v) for v in row] for row in ood.precision_],
+        "platt_folds": platt_folds,
+    }
+    target.write_text(json.dumps(data, indent=2), encoding="utf-8")
+    return target
+
+
 class VaaniGuard:
-    """Fast local CPU guardrail returning PROCEED / CONFIRM / RETRY / ESCALATE."""
+    """Local CPU acoustic & conversational risk guard (PROCEED / CONFIRM / RETRY / ESCALATE).
+
+    Does NOT verify semantic transcript correctness against a reference at inference time.
+    """
+
+    CAN_DETECT: tuple[str, ...] = (
+        "low_blind_snr_estimate",
+        "muffled_high_frequency_band",
+        "hum_50hz_mains",
+        "mic_clipping",
+        "vad_mid_sentence_cutoff",
+        "silence_hallucination",
+        "asr_repetition_loop",
+        "ood_spectral_profile",
+        "ambiguous_intonation_cue",
+    )
+    CANNOT_DETECT_WITHOUT_REFERENCE: tuple[str, ...] = (
+        "otp_or_digit_substitution",
+        "dropped_negation_without_reference",
+        "proper_noun_or_brand_swap",
+        "semantic_entity_swap",
+    )
 
     def __init__(
         self,
@@ -90,6 +215,18 @@ class VaaniGuard:
     @classmethod
     def from_bundle(cls, bundle_dir: str | Path, cost_fn: float = 5.0, cost_fp: float = 1.0) -> "VaaniGuard":
         b = Path(bundle_dir)
+        json_path = b / "model_weights.json"
+        if json_path.exists():
+            weights = json.loads(json_path.read_text(encoding="utf-8"))
+            portable = _PortableLinearModel(weights)
+            return cls(
+                model_pipeline=portable,
+                ood_detector=portable,
+                scaler=portable,
+                base_clf=None,
+                cost_fn=cost_fn,
+                cost_fp=cost_fp,
+            )
         model_path = b / "failure_predictor.joblib"
         if not model_path.exists():
             return cls(model_pipeline=None, ood_detector=None, cost_fn=cost_fn, cost_fp=cost_fp)
@@ -148,20 +285,30 @@ class VaaniGuard:
         if self.model is not None:
             prob = float(self.model.predict_proba(x)[0, 1])
             try:
-                named = getattr(self.model, "named_steps", {})
-                scaler = self.scaler or named.get("scaler")
-                clf = self.base_clf or named.get("clf")
-                if scaler is not None and clf is not None and hasattr(clf, "coef_"):
-                    z = scaler.transform(x)[0]
-                    contrib = clf.coef_[0] * z
+                if isinstance(self.model, _PortableLinearModel):
+                    z = self.model.transform(x)[0]
+                    contrib = self.model.coef * z
                     top_idx = np.argsort(contrib)[::-1][:2]
                     for idx in top_idx:
                         if contrib[idx] > 0.15:
                             reasons.append(_PLAIN_REASONS[SPECTRAL_FEATURE_NAMES[int(idx)]])
-                if self.ood is not None and scaler is not None:
-                    z_ood = scaler.transform(x)
-                    maha_d2 = float(self.ood.mahalanobis(z_ood)[0])
+                    maha_d2 = float(self.model.mahalanobis(z.reshape(1, -1))[0])
                     ood_flag = maha_d2 > self.ood_cutoff
+                else:
+                    named = getattr(self.model, "named_steps", {})
+                    scaler = self.scaler or named.get("scaler")
+                    clf = self.base_clf or named.get("clf")
+                    if scaler is not None and clf is not None and hasattr(clf, "coef_"):
+                        z = scaler.transform(x)[0]
+                        contrib = clf.coef_[0] * z
+                        top_idx = np.argsort(contrib)[::-1][:2]
+                        for idx in top_idx:
+                            if contrib[idx] > 0.15:
+                                reasons.append(_PLAIN_REASONS[SPECTRAL_FEATURE_NAMES[int(idx)]])
+                    if self.ood is not None and scaler is not None:
+                        z_ood = scaler.transform(x)
+                        maha_d2 = float(self.ood.mahalanobis(z_ood)[0])
+                        ood_flag = maha_d2 > self.ood_cutoff
             except Exception:
                 pass
         else:
@@ -226,6 +373,7 @@ class VaaniGuard:
             reasons=reasons[:3],
             suggested_reply=reply,
             language=lang,
+            verification_scope="acoustic_and_conversational_risk_only",
         )
 
     def check_waveform(
@@ -269,7 +417,11 @@ class VaaniGuard:
         prev_turn: str = "",
         language: Optional[str] = None,
     ) -> tuple[str, GuardDecision]:
-        """Run Fourier+F0 once in parallel with STT, then refine text cues in <0.1ms."""
+        """Run Fourier+F0 once concurrently with STT, then refine text cues in <0.1ms.
+
+        Note: Hides guard latency only when STT duration exceeds guard CPU duration;
+        does not guarantee zero added latency on fast/local STT or CPU-contended hosts.
+        """
         y, sr = load_audio_mono_16k(wav_path)
         loop = asyncio.get_running_loop()
 

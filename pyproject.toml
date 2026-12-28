@@ -7,7 +7,7 @@ name = "vaanieval"
 version = "1.0.0"
 description = "Voice QA & Auto-Fix Copilot for Indian Voice AI — analysis-only Fourier diagnostics, F0+context prosody disambiguation, rigorous stats, and <50ms VaaniGuard SDK."
 readme = "README.md"
-license = { text = "MIT" }
+license = "MIT"
 requires-python = ">=3.10"
 dependencies = [
     "numpy>=1.24",

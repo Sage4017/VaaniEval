@@ -6,7 +6,7 @@
 
 **Voice QA & Auto-Fix Copilot for Indian Voice AI.**
 
-*Analysis-only Fourier acoustics, calibrated beyond-WER grading, 3-arm controlled ablations, and a `21.1 ms` CPU runtime guardrail on real `CC-BY-4.0` Hindi, Marathi, and Hinglish speech.*
+*Analysis-only Fourier acoustics, calibrated beyond-WER grading, 3-arm controlled ablations, and a local CPU acoustic/conversational risk guard (`VaaniGuard`) on real `CC-BY-4.0` Hindi, Marathi, and Hinglish speech.*
 
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-vaanieval--wheat.vercel.app-2F81F7.svg?style=flat-square)](https://vaanieval-wheat.vercel.app)
 [![License: MIT](https://img.shields.io/badge/License-MIT-0B0C0E.svg?style=flat-square)](LICENSE)
@@ -53,15 +53,15 @@ Standard **Word Error Rate (WER)** breaks on Indian Voice AI in two costly ways:
 **VaaniEval** replaces blind WER averages with a closed **4-step QA loop**:
 
 1. **Analyze** real audio with Fourier STFT, Welch PSD, blind SNR, 50/100/150 Hz hum z-scores, and speaker-normalized `F0` contours + `prev_turn` context (**zero synthetic noise**).
-2. **Triage** every failing call into one of 5 engineering buckets: `PASS` / `HARMLESS_DRIFT` / `ACOUSTIC_FAIL` / `LINGUISTIC_DOMAIN_FAIL` / `PROSODY_FLIP` / `SYSTEM_FAULT`.
-3. **Auto-Fix & Verify** with a clean **3-arm ablation** (isolating `mode=codemix` from extracted `saaras:v4` `keyterms`) gated by Wilson CIs, `n_eff`, and Exact McNemar.
-4. **Guard in Production** with a pure-CPU **`VaaniGuard`** SDK running in parallel with STT (**`21.1 ms` p50 vs `264.9 ms` `saaras:v4` STT → `~0 ms` net added call latency**).
+2. **Triage** every call into one of **6 outcome statuses** (4 active failure buckets: `ACOUSTIC_FAIL`, `LINGUISTIC_DOMAIN_FAIL`, `PROSODY_FLIP`, `SYSTEM_FAULT`, plus `PASS` and `HARMLESS_DRIFT`).
+3. **Auto-Fix & Verify** with a clean **3-arm ablation** (isolating `mode=codemix` from extracted `saaras:v4` `keyterms`) gated by speaker-cluster bootstrap CIs, `n_eff`, and Exact McNemar.
+4. **Guard in Production** with a pure-CPU **`VaaniGuard`** acoustic & conversational risk guard that can run concurrently with STT (hides guard latency when STT is slower than the guard; ~21 ms p50 measured on the benchmark workload vs ~265 ms `saaras:v4` STT).
 
 ---
 
 ## Product Tour
 
-Built with **React 18, TypeScript, Tailwind v4, `shadcn/ui`, Animate UI, ReactBits, MagicUI, Aceternity UI, and Recharts** — with full Dark/Light theme parity and deep-linkable URLs (`?tab=overview|calls|autofix|guardrail&theme=dark|light`).
+Built with **React 18, TypeScript, Tailwind CSS, `shadcn/ui`, and Recharts** — with Dark/Light theme parity and deep-linkable URLs (`?tab=overview|calls|autofix|guardrail&theme=dark|light`). The frontend consumes static JSON artifacts in demo mode or the local FastAPI API (`vaanieval serve`) for live waveform uploads, STFT/PSD inspection, and Bayes threshold (`τ*`) tuning.
 
 ### Overview Dashboard — Dark & Light Modes
 
@@ -97,13 +97,13 @@ Every figure below comes directly from live runs across **4 Sarvam AI APIs** (`s
 
 | Metric | Measured Value | Details |
 | :--- | :--- | :--- |
-| **5-Bucket Failure Triage** | `PASS` **60** · `ACOUSTIC_FAIL` **36** · `LINGUISTIC_DOMAIN_FAIL` **27** · `PROSODY_FLIP` **8** · `HARMLESS_DRIFT` **1** | All 5 buckets active on real `saaras:v4` output punctuation |
-| **Overall Failure Rate** | **53.8%** `[95% Wilson CI: 45.3–62.1%]` | Driven largely by `MUCS-Hinglish` script mismatch in `transcribe` mode |
+| **6-Status Outcome Triage** | `PASS` **60** · `ACOUSTIC_FAIL` **36** · `LINGUISTIC_DOMAIN_FAIL` **27** · `PROSODY_FLIP` **8** · `HARMLESS_DRIFT` **1** · `SYSTEM_FAULT` **0** | 4 active failure buckets + 2 non-failure statuses on real `saaras:v4` output |
+| **Overall Failure Rate** | **53.8%** `[saved run Wilson CI: 45.3–62.1%, assumes independent clips]` | `runner.py` now reports speaker-level **cluster bootstrap 95% CI** (`group_id`, `n_boot=2000`) as primary alongside Wilson reference |
 | **Cohort EB Fail Rates** | Hindi `?` **42.3%** (`n=24`) · Hindi `.` **35.2%** (`n=28`) · Marathi `?` **45.2%** (`n=24`) · Marathi `.` **56.3%** (`n=28`) · Hinglish **87.8%** (`n=28`) | Balanced Hindi & Marathi `?` turns (`24` each) |
 | **Meta-Calibration (`42` traps)** | **VaaniEval `AUC = 0.994`** vs Vanilla WER `0.612` | Paired-bootstrap `ΔAUC = +0.382 [0.224–0.576]` · `κ = 0.901` vs `-0.105` |
 | **Trap FNR / Valid-Indic FPR** | VaaniEval **12.5% / 0.0%** vs Vanilla WER **100.0% / 50.0%** | Eliminates false alarms on spoken numerals & Hinglish |
 | **`saaras:v4` STT Latency** | **`p50 = 264.9 ms`** · `p90 = 358.4 ms` · `p95 = 447.7 ms` | `p99` suppressed per policy (`n < 300`) |
-| **`VaaniGuard` CPU Latency** | **`p50 = 21.1 ms`** · `p95 = 22.7 ms` · `max = 26.1 ms` | `40` benchmark runs · **12.5× faster than STT** |
+| **`VaaniGuard` CPU Latency** | **`p50 = 21.1 ms`** · `p95 = 22.7 ms` · `max = 26.1 ms` | Previously measured across `40` runs on reference hardware. Reproduce locally with `python scripts/bench_guard.py --runs 40 --warmup 5` |
 
 ### 2. Clean 3-Arm Ablation (`MUCS-Hinglish`, `n = 28` real 16 kHz clips)
 
@@ -172,7 +172,24 @@ if decision.action in ("RETRY", "CONFIRM"):
     speak(decision.suggested_reply)
 ```
 
-For zero net latency overhead, run it concurrently with STT via `await guard.check_parallel_with_stt(wav_path, stt_coro, prev_turn=...)`.
+For concurrent execution with STT, use `await guard.check_parallel_with_stt(wav_path, stt_coro, prev_turn=...)`. This hides guard latency when STT latency exceeds guard CPU time, though it does not guarantee zero added latency on fast/local STT or CPU-contended hosts.
+
+### What `VaaniGuard` Can and Cannot Detect
+
+Because `VaaniGuard` runs at inference time **without a reference transcript**, it is an **acoustic and conversational risk guard**, not a semantic transcript verifier:
+
+- **Can detect (`VaaniGuard.CAN_DETECT`):** low blind SNR proxy estimate, muffled high-frequency band (>3.4 kHz), 50/100/150 Hz hum, mic clipping, mid-sentence VAD cutoffs, silence hallucinations, ASR repetition loops, OOD spectral profiles, and ambiguous intonation cues (F0 + `prev_turn` context).
+- **Cannot detect without a reference (`VaaniGuard.CANNOT_DETECT_WITHOUT_REFERENCE`):** OTP or digit substitutions (e.g. `502` → `520`), dropped negations (e.g. `"mat"`), proper-noun/brand swaps (e.g. `Dolo` → `Dolon`), or semantic entity swaps. Use the offline `vaanieval/score.py` evaluator with reference transcripts (and typed entity slots) for those checks.
+
+### Evaluation Scope: Real Audio vs Synthetic Signals
+
+VaaniEval prioritizes **real-audio evaluation** (`CC-BY-4.0` recordings) rather than claiming synthetic telephony noise as real benchmark performance. Synthetic waveforms are used strictly in unit tests and the standalone `python scripts/validate_snr.py` harness (which validates the blind SNR *proxy estimate* against known injected noise levels). Any future simulated cohort must set `dataset_type` to a non-`"real"` value so real and synthetic cohorts are never silently mixed.
+
+### Punctuation vs Acoustic Prosody & Typed Entity Matching
+
+- **Separated evidence sources:** `score_pair()` reports `question_mark_mismatch` (text punctuation) separately from `acoustic_prosody_mismatch` (F0 contour) and records `prosody_evidence_source` (`"text_punctuation"`, `"acoustic_f0"`, `"both"`, or `null`). A punctuation-only change is never reported as an acoustic prosody flip.
+- **Order- & field-aware entity matching:** `match_critical_entities()` compares numeric tokens in utterance order (never sorted) and supports typed slots (`{"field": "otp", "value": "502"}`), reporting `swapped_slots`, `missing_values`, and `extra_values` distinctly.
+- **Group-aware calibration:** `vaanieval/predict.py` uses `StratifiedGroupKFold` / `GroupKFold` splits inside `CalibratedClassifierCV` so no speaker `group_id` is shared across calibration train and validation folds.
 
 ---
 

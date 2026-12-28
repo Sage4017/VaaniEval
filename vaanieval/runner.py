@@ -13,7 +13,14 @@ from vaanieval.prosody import extract_prosody_features, heuristic_question_prob
 from vaanieval.schemas import ClipRecord, EvalResult, FailureBucket
 from vaanieval.score import evaluate_result
 from vaanieval.spectral import analyze_spectral, extract_psd_curve, load_audio_mono_16k, render_spectrogram_png
-from vaanieval.stats_utils import beta_binomial_shrink, effective_sample_size, estimate_icc, percentile_summary, wilson_ci
+from vaanieval.stats_utils import (
+    beta_binomial_shrink,
+    cluster_bootstrap_ci,
+    effective_sample_size,
+    estimate_icc,
+    percentile_summary,
+    wilson_ci,
+)
 from vaanieval.triage import rank_calls_for_review
 
 
@@ -38,7 +45,13 @@ def summarize_results(results: list[EvalResult]) -> dict:
 
     has_asr = any(r.transcription is not None and not r.transcription.error_type for r in results)
     fails = sum(1 for r in results if r.is_failure)
-    fail_ci = wilson_ci(fails, n)
+    n_groups = len(set(groups))
+    # Primary interval: speaker-level cluster bootstrap (respects within-speaker correlation)
+    cb_rate, cb_low, cb_high = cluster_bootstrap_ci(
+        fail_vec, groups, n_boot=2000, alpha=0.05, seed=42
+    )
+    # Reference interval: raw clip-count Wilson CI (assumes independent clips)
+    ind_ci = wilson_ci(fails, n)
     global_rate = fails / n
 
     cohorts: dict[str, dict] = {}
@@ -50,12 +63,29 @@ def summarize_results(results: list[EvalResult]) -> dict:
 
     return {
         "n": n,
-        "n_groups": len(set(groups)),
+        "n_clips": n,
+        "n_groups": n_groups,
         "estimated_icc": round(est_icc, 4),
         "n_eff": round(n_eff, 1),
         "has_live_asr": has_asr,
         "bucket_counts": dict(buckets),
-        "failure_rate": {"rate": round(fail_ci[0], 4), "ci_low": round(fail_ci[1], 4), "ci_high": round(fail_ci[2], 4)},
+        "failure_rate": {
+            "rate": round(cb_rate, 4),
+            "ci_low": round(cb_low, 4),
+            "ci_high": round(cb_high, 4),
+            "method": "cluster_bootstrap_95",
+            "resampling_unit": "group_id",
+            "n_boot": 2000,
+            "n_clips": n,
+            "n_groups": n_groups,
+            "n_eff": round(n_eff, 1),
+        },
+        "failure_rate_independent_wilson": {
+            "rate": round(ind_ci[0], 4),
+            "ci_low": round(ind_ci[1], 4),
+            "ci_high": round(ind_ci[2], 4),
+            "method": "wilson_95_assumes_independent_clips",
+        },
         "cohorts_eb": cohorts,
         "acoustic_summary": {
             "median_snr_db": round(float(sorted(snrs)[len(snrs) // 2]), 2) if snrs else None,
