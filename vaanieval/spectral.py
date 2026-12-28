@@ -120,6 +120,29 @@ def _hum_mad_zscore(freqs: np.ndarray, psd: np.ndarray) -> float:
     return float(np.clip(best_z, 0.0, 30.0))
 
 
+def _estimate_tail_cutoff_ratio(y: np.ndarray, sr: int, rms_db: float) -> float:
+    """Detect mid-word telephony VAD cutoff: final 80ms RMS vs active speech P85 RMS."""
+    if sr <= 0 or len(y) < int(0.40 * sr) or rms_db < -40.0:
+        return 0.0
+    frame_len = max(128, int(0.025 * sr))
+    hop = max(64, int(0.010 * sr))
+    y64 = np.asarray(y, dtype=np.float64)
+    n_frames = 1 + (len(y64) - frame_len) // hop
+    if n_frames < 5:
+        return 0.0
+    cs = np.empty(len(y64) + 1, dtype=np.float64)
+    cs[0] = 0.0
+    np.cumsum(y64 * y64, out=cs[1:])
+    starts = np.arange(n_frames) * hop
+    frame_rms = np.sqrt((cs[starts + frame_len] - cs[starts]) / frame_len + 1e-12)
+    speech_p85 = float(np.percentile(frame_rms, 85))
+    if speech_p85 < 1e-4:
+        return 0.0
+    tail_n = max(1, int(0.080 * sr))
+    tail_rms = float(np.sqrt(np.mean(y64[-tail_n:] ** 2) + 1e-12))
+    return float(np.clip(tail_rms / speech_p85, 0.0, 2.0))
+
+
 def analyze_spectral(y: np.ndarray, sr: int = TARGET_SR) -> SpectralFeatures:
     """Compute 10+ deterministic Fourier acoustic features for one audio waveform."""
     y = np.asarray(y, dtype=np.float64)
@@ -184,6 +207,7 @@ def analyze_spectral(y: np.ndarray, sr: int = TARGET_SR) -> SpectralFeatures:
 
     snr_db = _estimate_blind_snr_db(y, sr)
     hum_z = _hum_mad_zscore(freqs, psd)
+    tail_cutoff = _estimate_tail_cutoff_ratio(y, sr, rms_db)
 
     return SpectralFeatures(
         duration_s=round(duration_s, 3),
@@ -199,6 +223,7 @@ def analyze_spectral(y: np.ndarray, sr: int = TARGET_SR) -> SpectralFeatures:
         hum_50hz_zscore=round(hum_z, 2),
         clipping_ratio=round(clipping_ratio, 5),
         zero_crossing_rate=round(zcr, 4),
+        tail_cutoff_ratio=round(tail_cutoff, 3),
     )
 
 

@@ -505,3 +505,86 @@ def test_guard_confirm_prompts_distinguish_acoustic_vs_prosody():
     assert d_prosody.action.value == "CONFIRM"
     assert d_prosody.suggested_reply == REGIONAL_PROMPTS["hi-IN"]["CONFIRM_PROSODY"]
 
+
+def test_hallucination_loop_and_silence_hallucination():
+    from vaanieval.guard import VaaniGuard
+    from vaanieval.schemas import ProsodyFeatures
+    from vaanieval.score import is_hallucination_loop
+
+    # Real ASR repetition loops MUST be flagged
+    assert is_hallucination_loop("धन्यवाद धन्यवाद धन्यवाद") is True
+    assert is_hallucination_loop("thank you thank you thank you") is True
+    # Natural 3x short Hindi backchannel ('जी जी जी') MUST NOT false-positive
+    assert is_hallucination_loop("जी जी जी लेकिन उसमें एंगल आ जाता है") is False
+
+    silent_spec = SpectralFeatures(
+        duration_s=2.0,
+        rms_db=-54.0,
+        snr_est_db=2.0,
+        low_freq_ratio=0.3,
+        phone_band_ratio=0.6,
+        high_freq_ratio=0.1,
+        spectral_centroid_hz=800.0,
+        spectral_bandwidth_hz=500.0,
+        spectral_flatness=0.5,
+        hum_50hz_zscore=0.5,
+        clipping_ratio=0.0,
+        zero_crossing_rate=0.05,
+    )
+    res = score_pair("hello", "धन्यवाद धन्यवाद धन्यवाद", spectral=silent_spec)
+    assert res["is_failure"] is True
+    assert res["failure_bucket"] == FailureBucket.ACOUSTIC_FAIL
+
+    guard = VaaniGuard(model_pipeline=None)
+    pros = ProsodyFeatures(
+        speaker_median_f0_hz=0.0,
+        f0_terminal_slope_st_s=0.0,
+        f0_end_to_median_st=0.0,
+        tail_energy_slope_db_s=0.0,
+        voicing_confidence=0.0,
+    )
+    d = guard._decide_from_features(silent_spec, pros, text="धन्यवाद धन्यवाद धन्यवाद", language="hi-IN")
+    assert d.action.value == "RETRY"
+    assert d.bucket_hint == FailureBucket.ACOUSTIC_FAIL
+
+
+def test_vad_mid_sentence_cutoff_detection():
+    import numpy as np
+    from vaanieval.guard import REGIONAL_PROMPTS, VaaniGuard
+    from vaanieval.spectral import analyze_spectral
+
+    sr = 16000
+    t = np.linspace(0, 1.0, sr, endpoint=False)
+    tone = (0.25 * np.sin(2 * np.pi * 240 * t)).astype(np.float32)
+
+    # Normal utterance fading to silence over final 200 ms -> low cutoff ratio
+    faded = tone.copy()
+    faded[-int(0.20 * sr) :] = 0.0
+    spec_ok = analyze_spectral(faded, sr)
+    assert spec_ok.tail_cutoff_ratio < 0.2
+
+    # Abruptly chopped mid-word utterance (full amplitude right to last sample) -> >= 0.90 -> RETRY_CUTOFF
+    spec_cut = analyze_spectral(tone, sr)
+    assert spec_cut.tail_cutoff_ratio >= 0.90
+    guard = VaaniGuard(model_pipeline=None)
+    d = guard.check_waveform(tone, sr, text="mera account number hai", language="hi-IN")
+    assert d.action.value == "RETRY"
+    assert d.suggested_reply == REGIONAL_PROMPTS["hi-IN"]["RETRY_CUTOFF"]
+
+
+def test_multi_indic_negation_and_confusable_numerals():
+    from vaanieval.score import has_negation
+
+    # Multi-Indic negations (Tamil, Telugu, Kannada, Gujarati)
+    assert has_negation("எனக்கு இந்த ஆர்டர் வேண்டாம்") is True
+    assert has_negation("నాకు ఈ ఆర్డర్ వద్దు") is True
+    assert has_negation("ನನಗೆ ಈ ಆರ್ಡರ್ ಬೇಡ") is True
+    assert has_negation("મારે આ ઓર્ડર નથી જોઈતો") is True
+
+    # Confusable Hindi numbers: 17 ('सत्रह') vs 70 ('सत्तर') and 15 ('पंद्रह') vs 50 ('पचास')
+    assert normalize_indic("सत्रह रुपये") == ["17", "inr"]
+    assert normalize_indic("सत्तर रुपये") == ["70", "inr"]
+    miss = score_pair("पंद्रह रुपये भेज दो", "पचास रुपये भेज दो")
+    assert miss["entity_mismatch"] is True
+    assert miss["is_failure"] is True
+

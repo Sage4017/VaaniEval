@@ -21,24 +21,28 @@ from scipy.stats import chi2
 
 from vaanieval.prosody import extract_context_features, extract_prosody_features, heuristic_question_prob
 from vaanieval.schemas import FailureBucket, GuardAction, GuardDecision, ProsodyFeatures, SpectralFeatures
+from vaanieval.score import is_hallucination_loop
 from vaanieval.spectral import SPECTRAL_FEATURE_NAMES, analyze_spectral, features_to_vector, load_audio_mono_16k
 from vaanieval.stats_utils import bayes_cost_threshold
 
 REGIONAL_PROMPTS: dict[str, dict[str, str]] = {
     "hi-IN": {
         "RETRY": "Thoda shor aa raha hai, kya aap ek baar phir se bol sakte hain?",
+        "RETRY_CUTOFF": "Aapki aawaj beech mein kat gayi — kya aap aakhiri baat phir se bol sakte hain?",
         "CONFIRM": "Just confirm kar raha hoon — kya maine aapko sahi suna? Ek baar confirm kar dijiye.",
         "CONFIRM_PROSODY": "Just confirm kar raha hoon — kya aap ye pooch rahe hain ya confirm kar rahe hain?",
         "ESCALATE": "Main aapko abhi ek team member se connect kar raha hoon.",
     },
     "mr-IN": {
         "RETRY": "Thoda aawaj yet aahe, krupya ekda parat sangal ka?",
+        "RETRY_CUTOFF": "Tumcha aawaj madhech katla — krupya shevatcha bhag parat sangal ka?",
         "CONFIRM": "Khaatri kartoy — mi tumhala barobar aikla ka? Ekda confirm kara.",
         "CONFIRM_PROSODY": "Khaatri kartoy — tumhi he vichartay ki confirm kartay?",
         "ESCALATE": "Mi tumhala aata team member sobat jodat aahe.",
     },
     "en-IN": {
         "RETRY": "Sorry, there is some background noise — could you please repeat that once?",
+        "RETRY_CUTOFF": "It looks like your audio cut off mid-sentence — could you repeat the last part?",
         "CONFIRM": "Just to confirm — did I hear you right? Could you please verify that once?",
         "CONFIRM_PROSODY": "Just to be sure, were you asking a question or confirming that?",
         "ESCALATE": "Let me connect you to a team member right away.",
@@ -164,11 +168,28 @@ class VaaniGuard:
             prob, reasons = self._heuristic_risk(spec)
 
         prompts = REGIONAL_PROMPTS.get(lang, REGIONAL_PROMPTS["en-IN"])
+        silence_halluc = spec.rms_db < -42.0 and len(text.strip()) >= 3
+        loop_halluc = is_hallucination_loop(text)
+        vad_cutoff = spec.tail_cutoff_ratio >= 0.90 and spec.rms_db > -38.0
+
         if ood_flag:
             action = GuardAction.ESCALATE
             bucket = FailureBucket.ACOUSTIC_FAIL
             reasons = [f"Unusual out-of-distribution audio profile (d^2={maha_d2:.1f} > {self.ood_cutoff:.1f})."]
             reply = prompts["ESCALATE"]
+        elif silence_halluc or loop_halluc:
+            action = GuardAction.RETRY
+            bucket = FailureBucket.ACOUSTIC_FAIL
+            if silence_halluc:
+                reasons = [f"Silence hallucination: ASR emitted text despite near-silent audio ({spec.rms_db:.1f} dB)."]
+            else:
+                reasons = ["ASR hallucination repetition loop detected in transcript."]
+            reply = prompts["RETRY"]
+        elif vad_cutoff:
+            action = GuardAction.RETRY
+            bucket = FailureBucket.ACOUSTIC_FAIL
+            reasons = [f"Mid-sentence VAD cutoff detected (final 80ms RMS / speech P85 = {spec.tail_cutoff_ratio:.2f})."]
+            reply = prompts["RETRY_CUTOFF"]
         elif prob >= max(thr + 0.25, 0.55) or spec.snr_est_db < 6.0 or spec.clipping_ratio >= 0.02:
             action = GuardAction.RETRY
             bucket = FailureBucket.ACOUSTIC_FAIL

@@ -40,6 +40,7 @@ class SpectralFeatures(BaseModel):
     hum_50hz_zscore: float = Field(description="Max MAD z-score at 50/100/150 Hz Indian mains hum")
     clipping_ratio: float = Field(description="Fraction of samples with |x| >= 0.98")
     zero_crossing_rate: float
+    tail_cutoff_ratio: float = Field(default=0.0, description="Final 80ms RMS / P85 speech RMS (>0.90 flags mid-word VAD cutoff)")
 
 
 class ProsodyFeatures(BaseModel):

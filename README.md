@@ -15,7 +15,7 @@
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-vaanieval--wheat.vercel.app-2F81F7.svg?style=flat-square)](https://vaanieval-wheat.vercel.app)
 [![License: MIT](https://img.shields.io/badge/License-MIT-0B0C0E.svg?style=flat-square)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11+-2F81F7.svg?style=flat-square)](pyproject.toml)
-[![Tests](https://img.shields.io/badge/pytest-22%2F22%20passed-22C55E.svg?style=flat-square)](tests/)
+[![Tests](https://img.shields.io/badge/pytest-25%2F25%20passed-22C55E.svg?style=flat-square)](tests/)
 [![Datasets: CC-BY-4.0](https://img.shields.io/badge/Datasets-CC--BY--4.0-64748B.svg?style=flat-square)](#datasets--reproducibility)
 [![Track: Open Initiative](https://img.shields.io/badge/Sarvam%20Hackathon-Open%20Initiative-0B0C0E.svg?style=flat-square)](#license--attribution)
 
@@ -165,7 +165,7 @@ For zero net latency overhead, run it concurrently with STT via `await guard.che
 ## Quickstart
 
 ```bash
-# 1. Install Python package & run offline verification suite (22 tests)
+# 1. Install Python package & run offline verification suite (25 tests)
 pip install -e ".[dev]"
 pytest -q
 

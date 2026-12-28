@@ -14,7 +14,8 @@ from typing import Optional
 from vaanieval.schemas import ClipRecord, EvalResult, FailureBucket, ProsodyFeatures, SpectralFeatures, TranscriptionResult
 
 _DEV_DIGITS = str.maketrans("०१२३४५६७८९", "0123456789")
-_PUNCT_RE = re.compile(r"[^\w\s\u0900-\u097F]", re.UNICODE)
+# Preserve Latin word chars + all major Indic Unicode blocks (Devanagari..Malayalam)
+_PUNCT_RE = re.compile(r"[^\w\s\u0900-\u0D7F]", re.UNICODE)
 _WS_RE = re.compile(r"\s+")
 _INLINE_GLOSS_RE = re.compile(r"\(([A-Za-z0-9\s\-]+)\)")
 
@@ -55,12 +56,43 @@ _WORD_DIGITS = {
     "aath": "8", "आठ": "8", "eight": "8",
     "nau": "9", "नौ": "9", "nine": "9",
     "das": "10", "दस": "10", "ten": "10",
+    "gyarah": "11", "ग्यारह": "11", "eleven": "11",
+    "barah": "12", "बारह": "12", "twelve": "12",
+    "terah": "13", "तेरह": "13", "thirteen": "13",
+    "chaudah": "14", "चौदह": "14", "fourteen": "14",
+    "pandrah": "15", "पंद्रह": "15", "पन्द्रह": "15", "fifteen": "15",
+    "solah": "16", "सोलह": "16", "sixteen": "16",
+    "satrah": "17", "सत्रह": "17", "seventeen": "17",
+    "atharah": "18", "अठारह": "18", "अट्ठारह": "18", "eighteen": "18",
+    "unnis": "19", "उन्नीस": "19", "nineteen": "19",
+    "bees": "20", "बीस": "20", "twenty": "20",
+    "tees": "30", "तीस": "30", "thirty": "30",
+    "chalis": "40", "चालीस": "40", "forty": "40",
+    "pachas": "50", "पचास": "50", "fifty": "50",
+    "saath": "60", "साठ": "60", "sixty": "60",
+    "sattar": "70", "सत्तर": "70", "seventy": "70",
+    "assi": "80", "अस्सी": "80", "eighty": "80",
+    "nabbe": "90", "नब्बे": "90", "ninety": "90",
 }
 
 _NEGATION_TOKENS = {
+    # English
     "not", "no", "never", "dont", "don't", "cannot", "cant", "can't", "without", "stop", "avoid",
+    # Hindi / Hinglish / Marathi
     "nahi", "nahin", "nai", "mat", "na", "bina", "nako", "naka", "naahi",
     "नहीं", "नहि", "मत", "ना", "बिना", "नाही", "नको", "नका", "नसतो", "नसते", "नसेल",
+    # Tamil (script + Roman)
+    "இல்லை", "வேண்டாம்", "இல்ல", "வேண்டா", "illai", "vendam", "vendaam",
+    # Telugu (script + Roman)
+    "కాదు", "వద్దు", "లేదు", "kadhu", "kaadu", "vaddu", "ledu",
+    # Kannada (script + Roman)
+    "ಇಲ್ಲ", "ಬೇಡ", "ಅಲ್ಲ", "illa", "beda",
+    # Bengali
+    "নয়", "নাই", "নি",
+    # Gujarati (script + Roman)
+    "નહીં", "ના", "નથી", "nathi",
+    # Punjabi (Gurmukhi)
+    "ਨਹੀਂ", "ਨਾ",
 }
 
 _UNIT_MAP = {
@@ -149,6 +181,35 @@ def word_error_rate(ref_tokens: list[str], hyp_tokens: list[str]) -> float:
 def extract_numbers(tokens: list[str]) -> list[str]:
     """Extract numeric tokens (e.g. amounts, dosages, IDs, times)."""
     return [t for t in tokens if any(c.isdigit() for c in t)]
+
+
+def is_hallucination_loop(text: str) -> bool:
+    """Detect ASR repetition loops (e.g. 'धन्यवाद धन्यवाद धन्यवाद' / 'thank you thank you thank you').
+
+    Allows short conversational backchannels like 'जी जी जी' (<=2 chars repeated 3x) while
+    catching 4+ repeats of short tokens or 3+ consecutive repeats of content words / 2-word phrases.
+    """
+    toks = normalize_indic(text)
+    n = len(toks)
+    if n < 3:
+        return False
+    # 1-word consecutive repeat
+    run = 1
+    for i in range(1, n):
+        if toks[i] == toks[i - 1]:
+            run += 1
+            min_run = 3 if len(toks[i]) >= 4 else 4
+            if run >= min_run:
+                return True
+        else:
+            run = 1
+    # 2-word consecutive bigram repeat (e.g. 'thank you thank you thank you')
+    if n >= 6:
+        for i in range(0, n - 5):
+            pair = (toks[i], toks[i + 1])
+            if (toks[i + 2], toks[i + 3]) == pair and (toks[i + 4], toks[i + 5]) == pair:
+                return True
+    return False
 
 
 def has_negation(text: str) -> bool:
@@ -259,7 +320,17 @@ def score_pair(
         is_question_hyp = ("?" in (hyp_text or ""))
     prosody_flip = bool(is_question_ref != is_question_hyp)
 
-    meaning_broken = negation_mismatch or entity_mismatch or prosody_flip or (fair_wer > fair_wer_threshold)
+    hallucination_loop = is_hallucination_loop(hyp_text) and not is_hallucination_loop(ref_text)
+    silence_hallucination = bool(spectral is not None and spectral.rms_db < -42.0 and len((hyp_text or "").strip()) >= 3)
+
+    meaning_broken = (
+        negation_mismatch
+        or entity_mismatch
+        or prosody_flip
+        or hallucination_loop
+        or silence_hallucination
+        or (fair_wer > fair_wer_threshold)
+    )
     deceptive_pass = bool(vanilla_wer <= 0.15 and meaning_broken)
 
     reasons: list[str] = []
@@ -269,6 +340,10 @@ def score_pair(
         reasons.append(f"Number/entity mismatch: ref={ref_nums} vs hyp={hyp_nums}.")
     if prosody_flip:
         reasons.append(f"Question vs statement flip: ref={'?' if is_question_ref else '.'} vs hyp={'?' if is_question_hyp else '.'}.")
+    if hallucination_loop:
+        reasons.append("ASR hallucination repetition loop detected in transcript.")
+    if silence_hallucination:
+        reasons.append(f"Silence hallucination: ASR emitted text despite near-silent audio ({spectral.rms_db:.1f} dB).")
     if fair_wer > fair_wer_threshold:
         reasons.append(f"Fair WER {fair_wer*100:.0f}% exceeds {fair_wer_threshold*100:.0f}% threshold.")
 
@@ -284,20 +359,26 @@ def score_pair(
     elif prosody_flip and not entity_mismatch and not negation_mismatch and fair_wer <= fair_wer_threshold:
         bucket = FailureBucket.PROSODY_FLIP
         fix = "Enable VaaniGuard F0 + prev_turn confirmation before acting on ambiguous turns."
-    elif spectral is not None and (
-        spectral.snr_est_db < 14.0
-        or spectral.high_freq_ratio < 0.002
-        or spectral.hum_50hz_zscore >= 4.0
-        or spectral.clipping_ratio >= 0.005
+    elif silence_hallucination or (
+        spectral is not None
+        and (
+            spectral.snr_est_db < 14.0
+            or spectral.high_freq_ratio < 0.002
+            or spectral.hum_50hz_zscore >= 4.0
+            or spectral.clipping_ratio >= 0.005
+            or spectral.tail_cutoff_ratio >= 0.90
+        )
     ):
         bucket = FailureBucket.ACOUSTIC_FAIL
-        if spectral.snr_est_db < 14.0:
+        if spectral is not None and spectral.snr_est_db < 14.0:
             reasons.append(f"Low blind SNR (~{spectral.snr_est_db:.1f} dB).")
-        if spectral.high_freq_ratio < 0.002:
+        if spectral is not None and spectral.high_freq_ratio < 0.002:
             reasons.append(f"Heavily muffled high frequencies ({spectral.high_freq_ratio*100:.2f}% >3.4 kHz).")
-        if spectral.hum_50hz_zscore >= 4.0:
+        if spectral is not None and spectral.hum_50hz_zscore >= 4.0:
             reasons.append(f"50 Hz electrical/fan hum detected (z={spectral.hum_50hz_zscore:.1f}).")
-        fix = "Trigger VaaniGuard RETRY prompt (keyterms won't fix drowned-out acoustics)."
+        if spectral is not None and spectral.tail_cutoff_ratio >= 0.90:
+            reasons.append(f"Mid-sentence VAD cutoff detected (tail/speech RMS ratio {spectral.tail_cutoff_ratio:.2f}).")
+        fix = "Trigger VaaniGuard RETRY prompt (keyterms won't fix drowned-out acoustics or VAD cutoffs)."
     else:
         bucket = FailureBucket.LINGUISTIC_DOMAIN_FAIL
         fix = "Run Auto-Fix: add failing code-switch/domain terms to saaras:v4 keyterms."
