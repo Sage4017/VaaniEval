@@ -27,17 +27,20 @@ from vaanieval.stats_utils import bayes_cost_threshold
 REGIONAL_PROMPTS: dict[str, dict[str, str]] = {
     "hi-IN": {
         "RETRY": "Thoda shor aa raha hai, kya aap ek baar phir se bol sakte hain?",
-        "CONFIRM": "Just confirm kar raha hoon — kya aap ye pooch rahe hain ya confirm kar rahe hain?",
+        "CONFIRM": "Just confirm kar raha hoon — kya maine aapko sahi suna? Ek baar confirm kar dijiye.",
+        "CONFIRM_PROSODY": "Just confirm kar raha hoon — kya aap ye pooch rahe hain ya confirm kar rahe hain?",
         "ESCALATE": "Main aapko abhi ek team member se connect kar raha hoon.",
     },
     "mr-IN": {
         "RETRY": "Thoda aawaj yet aahe, krupya ekda parat sangal ka?",
-        "CONFIRM": "Khaatri kartoy — tumhi he vichartay ki confirm kartay?",
+        "CONFIRM": "Khaatri kartoy — mi tumhala barobar aikla ka? Ekda confirm kara.",
+        "CONFIRM_PROSODY": "Khaatri kartoy — tumhi he vichartay ki confirm kartay?",
         "ESCALATE": "Mi tumhala aata team member sobat jodat aahe.",
     },
     "en-IN": {
         "RETRY": "Sorry, there is some background noise — could you please repeat that once?",
-        "CONFIRM": "Just to be sure, were you asking a question or confirming that?",
+        "CONFIRM": "Just to confirm — did I hear you right? Could you please verify that once?",
+        "CONFIRM_PROSODY": "Just to be sure, were you asking a question or confirming that?",
         "ESCALATE": "Let me connect you to a team member right away.",
     },
 }
@@ -176,7 +179,7 @@ class VaaniGuard:
             action = GuardAction.CONFIRM
             bucket = FailureBucket.PROSODY_FLIP
             reasons.append("Ambiguous statement vs question intonation — confirm before acting.")
-            reply = prompts["CONFIRM"]
+            reply = prompts["CONFIRM_PROSODY"]
         elif prob >= thr:
             action = GuardAction.CONFIRM
             bucket = FailureBucket.ACOUSTIC_FAIL

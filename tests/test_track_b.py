@@ -461,3 +461,47 @@ def test_cli_triage_and_html_report(tmp_path: Path):
     assert "3-Arm Auto-Fix Ablation" in html_text
     assert "viewBox=\"0 0 32 32\"" in html_text
 
+
+def test_guard_confirm_prompts_distinguish_acoustic_vs_prosody():
+    from vaanieval.guard import REGIONAL_PROMPTS, VaaniGuard
+    from vaanieval.schemas import ProsodyFeatures
+
+    guard = VaaniGuard(model_pipeline=None, cost_fn=5.0, cost_fp=1.0)
+    borderline_spec = SpectralFeatures(
+        duration_s=2.0,
+        rms_db=-22.0,
+        snr_est_db=11.0,
+        low_freq_ratio=0.1,
+        phone_band_ratio=0.88,
+        high_freq_ratio=0.02,
+        spectral_centroid_hz=1100.0,
+        spectral_bandwidth_hz=600.0,
+        spectral_flatness=0.04,
+        hum_50hz_zscore=1.0,
+        clipping_ratio=0.0,
+        zero_crossing_rate=0.04,
+    )
+    clear_statement = ProsodyFeatures(
+        speaker_median_f0_hz=150.0,
+        f0_terminal_slope_st_s=-5.0,
+        f0_end_to_median_st=-2.5,
+        tail_energy_slope_db_s=-3.0,
+        voicing_confidence=0.8,
+    )
+    d_acoustic = guard._decide_from_features(borderline_spec, clear_statement, text="contraversy chal rahi hai", language="hi-IN")
+    assert d_acoustic.action.value == "CONFIRM"
+    assert d_acoustic.suggested_reply == REGIONAL_PROMPTS["hi-IN"]["CONFIRM"]
+    assert "pooch rahe hain" not in d_acoustic.suggested_reply
+
+    ambig_prosody = ProsodyFeatures(
+        speaker_median_f0_hz=150.0,
+        f0_terminal_slope_st_s=4.0,
+        f0_end_to_median_st=1.5,
+        tail_energy_slope_db_s=0.2,
+        voicing_confidence=0.8,
+        prev_turn_echo_overlap=0.6,
+    )
+    d_prosody = guard._decide_from_features(borderline_spec, ambig_prosody, text="refund approved", language="hi-IN")
+    assert d_prosody.action.value == "CONFIRM"
+    assert d_prosody.suggested_reply == REGIONAL_PROMPTS["hi-IN"]["CONFIRM_PROSODY"]
+

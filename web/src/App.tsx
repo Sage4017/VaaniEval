@@ -348,28 +348,78 @@ export default function App() {
         ? r.guard_risk
         : Math.min(0.99, Math.max(0.02, r.triage_score * 0.72));
     const qProb = r.question_prob ?? 0.25;
+    const lang = r.clip.language || "hi-IN";
+    const fallbackPrompts: Record<
+      string,
+      { RETRY: string; CONFIRM: string; CONFIRM_PROSODY: string; ESCALATE: string }
+    > = {
+      "hi-IN": {
+        RETRY: "Thoda shor aa raha hai, kya aap ek baar phir se bol sakte hain?",
+        CONFIRM: "Just confirm kar raha hoon — kya maine aapko sahi suna? Ek baar confirm kar dijiye.",
+        CONFIRM_PROSODY: "Just confirm kar raha hoon — kya aap ye pooch rahe hain ya confirm kar rahe hain?",
+        ESCALATE: "Main aapko abhi ek team member se connect kar raha hoon.",
+      },
+      "mr-IN": {
+        RETRY: "Thoda aawaj yet aahe, krupya ekda parat sangal ka?",
+        CONFIRM: "Khaatri kartoy — mi tumhala barobar aikla ka? Ekda confirm kara.",
+        CONFIRM_PROSODY: "Khaatri kartoy — tumhi he vichartay ki confirm kartay?",
+        ESCALATE: "Mi tumhala aata team member sobat jodat aahe.",
+      },
+      "en-IN": {
+        RETRY: "Sorry, there is some background noise — could you please repeat that once?",
+        CONFIRM: "Just to confirm — did I hear you right? Could you please verify that once?",
+        CONFIRM_PROSODY: "Just to be sure, were you asking a question or confirming that?",
+        ESCALATE: "Let me connect you to a team member right away.",
+      },
+    };
+    const p = fallbackPrompts[lang] ?? fallbackPrompts["en-IN"];
+    const guardReasons: string[] = [];
+    if (r.spectral.snr_est_db < 14) {
+      guardReasons.push(`Noisy line (blind SNR ~${r.spectral.snr_est_db.toFixed(1)} dB).`);
+    }
+    if (r.spectral.high_freq_ratio < 0.005) {
+      guardReasons.push(`Muffled >3.4 kHz consonant band (${(r.spectral.high_freq_ratio * 100).toFixed(2)}%).`);
+    }
+    if (r.spectral.hum_50hz_zscore >= 4.0) {
+      guardReasons.push(`50 Hz fan/AC hum detected (z=${r.spectral.hum_50hz_zscore.toFixed(1)}).`);
+    }
+
     let action: "PROCEED" | "CONFIRM" | "RETRY" | "ESCALATE" = "PROCEED";
     let reply = "";
     if (r.guard_action === "ESCALATE") {
       action = "ESCALATE";
-      reply = "Main aapko abhi ek team member se connect kar raha hoon.";
+      guardReasons.unshift("Out-of-distribution acoustic profile detected by LedoitWolf OOD gate.");
+      reply = p.ESCALATE;
     } else if (prob >= Math.max(tau + 0.25, 0.55) || r.spectral.snr_est_db < 6) {
       action = "RETRY";
-      reply =
-        ttsAudit.find((t) => t.language === r.clip.language && t.action === "RETRY")?.text ??
-        "Thoda shor aa raha hai, kya aap ek baar phir se bol sakte hain?";
-    } else if ((qProb >= 0.35 && qProb <= 0.68) || prob >= tau) {
+      guardReasons.unshift(
+        `High acoustic risk (${(prob * 100).toFixed(0)}% >= ${(Math.max(tau + 0.25, 0.55) * 100).toFixed(0)}% retry cutoff, SNR ${r.spectral.snr_est_db.toFixed(1)} dB).`
+      );
+      reply = ttsAudit.find((t) => t.language === lang && t.action === "RETRY")?.text ?? p.RETRY;
+    } else if (qProb >= 0.35 && qProb <= 0.68) {
       action = "CONFIRM";
-      reply =
-        ttsAudit.find((t) => t.action === "CONFIRM")?.text ??
-        "Just confirm kar raha hoon — kya aap ye pooch rahe hain ya confirm kar rahe hain?";
+      guardReasons.unshift(
+        `Ambiguous statement vs question pitch contour (P(question) = ${(qProb * 100).toFixed(0)}%) — confirm intent before acting.`
+      );
+      reply = ttsAudit.find((t) => t.language === lang && t.action === "CONFIRM")?.text ?? p.CONFIRM_PROSODY;
+    } else if (prob >= tau) {
+      action = "CONFIRM";
+      guardReasons.unshift(
+        `Borderline audio risk (${(prob * 100).toFixed(0)}% >= ${(tau * 100).toFixed(0)}% Bayes cutoff τ*, SNR ${r.spectral.snr_est_db.toFixed(1)} dB).`
+      );
+      reply = p.CONFIRM;
+    } else {
+      guardReasons.unshift(
+        `Clean acoustic profile (SNR ~${r.spectral.snr_est_db.toFixed(1)} dB, risk ${(prob * 100).toFixed(0)}% < ${(tau * 100).toFixed(0)}% cutoff).`
+      );
     }
+
     setLiveResult({
       decision: {
         action,
         risk_score: prob,
         latency_ms: bench?.p50_ms ?? 21.1,
-        reasons: r.reasons,
+        reasons: guardReasons.slice(0, 2),
         suggested_reply: reply,
       },
       audio_url: r.audio_public_url,
@@ -1172,7 +1222,7 @@ export default function App() {
                   <p className="text-xs text-ink-soft">{liveResult.decision.reasons.join(" ")}</p>
                   {liveResult.decision.suggested_reply && (
                     <p className="text-xs text-ochre">
-                      Suggested reply: &ldquo;{liveResult.decision.suggested_reply}&rdquo;
+                      Bot fallback reply: &ldquo;{liveResult.decision.suggested_reply}&rdquo;
                     </p>
                   )}
                   {liveResult.audio_url && (
