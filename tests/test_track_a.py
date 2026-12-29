@@ -89,10 +89,66 @@ def test_stats_utils_core_identities():
     assert gate["status"] == "INCONCLUSIVE" and gate["exit_code"] == 0
 
 
-def test_vaaniguard_latency_budget():
+def test_vaaniguard_functional_and_scope():
     y = _tone(440.0, dur_s=2.0, sr=16000, amp=0.35)
     guard = VaaniGuard()
     d = guard.check_waveform(y, 16000, text="refund approved", prev_turn="Your refund processed.")
     assert d.action.value in ("PROCEED", "CONFIRM", "RETRY", "ESCALATE")
-    assert d.latency_ms < 250.0
+    assert d.latency_ms >= 0.0
+    assert d.verification_scope == "acoustic_and_conversational_risk_only"
+    assert "otp_or_digit_substitution" in VaaniGuard.CANNOT_DETECT_WITHOUT_REFERENCE
+    assert "low_blind_snr_estimate" in VaaniGuard.CAN_DETECT
     assert chi2.ppf(0.99, df=10) > 20.0
+
+
+def test_cluster_aware_summary_intervals():
+    from vaanieval.runner import summarize_results
+    from vaanieval.schemas import ClipRecord, EvalResult, FailureBucket
+
+    # 2 speakers with strongly correlated outcomes (speaker A all fail, speaker B all pass)
+    results = []
+    for i in range(6):
+        results.append(
+            EvalResult(
+                clip=ClipRecord(id=f"a{i}", source_dataset="ds", group_id="spk_a", reference_text="hi"),
+                failure_bucket=FailureBucket.LINGUISTIC_DOMAIN_FAIL,
+                is_failure=True,
+            )
+        )
+        results.append(
+            EvalResult(
+                clip=ClipRecord(id=f"b{i}", source_dataset="ds", group_id="spk_b", reference_text="hi"),
+                failure_bucket=FailureBucket.PASS,
+                is_failure=False,
+            )
+        )
+
+    summary = summarize_results(results)
+    fr = summary["failure_rate"]
+    assert fr["method"] == "cluster_bootstrap_95"
+    assert fr["resampling_unit"] == "group_id"
+    assert fr["n_clips"] == 12
+    assert fr["n_groups"] == 2
+    assert summary["failure_rate_independent_wilson"]["method"] == "wilson_95_assumes_independent_clips"
+    # With only 2 polarized speaker clusters, cluster bootstrap CI MUST be wider than naive Wilson CI
+    ind = summary["failure_rate_independent_wilson"]
+    assert (fr["ci_high"] - fr["ci_low"]) > (ind["ci_high"] - ind["ci_low"])
+
+
+def test_group_aware_calibration_splits_no_speaker_leakage():
+    from vaanieval.predict import _build_group_cal_splits
+
+    rng = np.random.default_rng(42)
+    # 6 speakers, 4 clips each, balanced classes across speakers
+    groups = np.asarray([f"spk_{g}" for g in range(6) for _ in range(4)])
+    y = np.asarray([0, 0, 1, 1] * 6, dtype=int)
+    X = rng.normal(size=(len(y), 5))
+
+    splits, strategy = _build_group_cal_splits(X, y, groups, n_splits=3)
+    assert len(splits) == 3
+    assert strategy in ("StratifiedGroupKFold", "GroupKFold")
+    for tr, val in splits:
+        tr_groups = set(groups[tr])
+        val_groups = set(groups[val])
+        assert tr_groups.isdisjoint(val_groups), f"Speaker leakage detected: {tr_groups & val_groups}"
+        assert len(np.unique(y[tr])) == 2

@@ -25,11 +25,37 @@ ALLOWED_EXTS = {".wav", ".mp3", ".m4a", ".webm", ".ogg", ".flac"}
 ALLOWED_MEDIA_EXTS = ALLOWED_EXTS | {".png", ".webp"}
 ALLOWED_STT_MODES = {"transcribe", "translate", "verbatim", "translit", "codemix"}
 MAX_UPLOAD_BYTES = 5 * 1024 * 1024
+UPLOAD_CHUNK_BYTES = 64 * 1024
 RUNS_DIR = Path("runs")
 DEMO_DIR = Path("web/public/demo")
 MODELS_DIR = Path("models")
 
 _GUARD_CACHE: dict[str, object] = {"mtime": None, "guard": None}
+
+
+async def _read_upload_bounded(
+    file: UploadFile,
+    max_bytes: int = MAX_UPLOAD_BYTES,
+    chunk_size: int = UPLOAD_CHUNK_BYTES,
+) -> bytes:
+    """Read an UploadFile in bounded chunks, rejecting oversized bodies before buffering them."""
+    buf = bytearray()
+    total = 0
+    while True:
+        remaining = max_bytes - total
+        to_read = min(chunk_size, remaining + 1)
+        chunk = await file.read(to_read)
+        if not chunk:
+            break
+        total += len(chunk)
+        if total > max_bytes:
+            limit_mb = max_bytes / (1024 * 1024)
+            raise HTTPException(
+                status_code=413,
+                detail=f"Audio file exceeds {limit_mb:g} MB limit.",
+            )
+        buf.extend(chunk)
+    return bytes(buf)
 
 
 def _safe_resolve_under(base: Path, name: str) -> Optional[Path]:
@@ -58,7 +84,8 @@ app.add_middleware(
 
 def _get_guard() -> VaaniGuard:
     """Load VaaniGuard once and reload automatically only if the model bundle changes on disk."""
-    model_file = MODELS_DIR / "failure_predictor.joblib"
+    json_file = MODELS_DIR / "model_weights.json"
+    model_file = json_file if json_file.exists() else (MODELS_DIR / "failure_predictor.joblib")
     mtime = model_file.stat().st_mtime if model_file.exists() else -1.0
     if _GUARD_CACHE["guard"] is None or _GUARD_CACHE["mtime"] != mtime:
         _GUARD_CACHE["guard"] = VaaniGuard.from_bundle(MODELS_DIR)
@@ -92,11 +119,9 @@ async def predict_upload(
     ext = Path(file.filename or "clip.wav").suffix.lower() or ".wav"
     if ext not in ALLOWED_EXTS:
         raise HTTPException(status_code=400, detail=f"Unsupported audio type: {ext}")
-    raw = await file.read()
+    raw = await _read_upload_bounded(file, max_bytes=MAX_UPLOAD_BYTES)
     if not raw:
         raise HTTPException(status_code=400, detail="Audio file is empty.")
-    if len(raw) > MAX_UPLOAD_BYTES:
-        raise HTTPException(status_code=413, detail="Audio file exceeds 5 MB limit.")
 
     with tempfile.NamedTemporaryFile(suffix=ext, delete=False) as tmp:
         tmp.write(raw)
@@ -149,11 +174,9 @@ async def transcribe_upload(
     ext = Path(file.filename or "clip.wav").suffix.lower() or ".wav"
     if ext not in ALLOWED_EXTS:
         raise HTTPException(status_code=400, detail=f"Unsupported audio type: {ext}")
-    raw = await file.read()
+    raw = await _read_upload_bounded(file, max_bytes=MAX_UPLOAD_BYTES)
     if not raw:
         raise HTTPException(status_code=400, detail="Audio file is empty.")
-    if len(raw) > MAX_UPLOAD_BYTES:
-        raise HTTPException(status_code=413, detail="Audio file exceeds 5 MB limit.")
     with APICache() as cache:
         client = SarvamClient(cache=cache)
         if not client.configured:

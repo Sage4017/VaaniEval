@@ -54,9 +54,11 @@ def render_html_report(
         slope_s = f"{slope:+.2f} st/s" if isinstance(slope, (int, float)) else "—"
         wer_cell = f"{_fmt_pct(r.get('fair_wer'))} <span class='muted'>({_fmt_pct(r.get('vanilla_wer'))})</span>"
         hyp_line = f"<div class='sub'><strong>ASR:</strong> {hyp}</div>" if hyp else ""
+        ev_src = r.get("prosody_evidence_source")
+        ev_tag = f" <span class='muted'>[{html.escape(str(ev_src))}]</span>" if ev_src else ""
         rows_html.append(
             f"<tr><td class='mono'>{html.escape(str(clip.get('id', '')))}</td>"
-            f"<td><span class='badge {badge_cls}'>{bucket}</span></td>"
+            f"<td><span class='badge {badge_cls}'>{bucket}</span>{ev_tag}</td>"
             f"<td class='mono'>{wer_cell}</td>"
             f"<td class='mono'>{snr_s}</td>"
             f"<td class='mono'>{hf_s}</td>"
@@ -93,6 +95,13 @@ def render_html_report(
             f"<p class='sub'>Domain keyterms + codemix mode on real MUCS Hinglish · p = {three_arm.get('paired_tests', {}).get('arm_c_vs_arm_a', {}).get('p_value', '—')}</p></div>"
         )
 
+    fr = summary.get("failure_rate", {})
+    fr_ci = (
+        f" [{_fmt_pct(fr.get('ci_low'))}–{_fmt_pct(fr.get('ci_high'))}, {html.escape(str(fr.get('method', 'ci')))}]"
+        if isinstance(fr.get("ci_low"), (int, float)) and isinstance(fr.get("ci_high"), (int, float))
+        else ""
+    )
+
     doc = f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>VaaniEval Report</title><style>
 body{{margin:0;background:#101114;color:#f0f2f5;font-family:Inter,system-ui,-apple-system,sans-serif;line-height:1.5;padding:32px}}
@@ -112,8 +121,8 @@ th{{background:#1b1e24;color:#8b949e;font-size:11px;text-transform:uppercase;let
 <div class="hdr">{_LOGO_SVG}<h1>VaaniEval — Voice QA &amp; Auto-Fix Report</h1></div>
 <div class="muted">Real Indian audio analyzed · n={summary.get('n', 0)} clips · n_eff={summary.get('n_eff', 0)} · {summary.get('n_groups', 0)} speaker/session groups · ICC={summary.get('estimated_icc', '—')}</div>
 <div class="grid">{cal_block}{mc_block}{ab_block}
-<div class="card"><h3>Acoustic Summary</h3><p class="big">~{summary.get('acoustic_summary', {}).get('median_snr_db', '—')} dB <span class="muted">median SNR</span></p>
-<p class="sub">50 Hz hum flags: {summary.get('acoustic_summary', {}).get('hum_detected_count', 0)} clips · Failure rate: {_fmt_pct(summary.get('failure_rate', {}).get('rate'))}</p></div></div>
+<div class="card"><h3>Acoustic Summary</h3><p class="big">~{summary.get('acoustic_summary', {}).get('median_snr_db', '—')} dB <span class="muted">median SNR (proxy est.)</span></p>
+<p class="sub">50 Hz hum flags: {summary.get('acoustic_summary', {}).get('hum_detected_count', 0)} clips · Failure rate: {_fmt_pct(fr.get('rate'))}{fr_ci}</p></div></div>
 <h3>Priority Triage Queue (Top 40)</h3>
 <table><thead><tr><th>Clip ID</th><th>Bucket</th><th>Fair WER (Raw)</th><th>SNR</th><th>&gt;3.4 kHz</th><th>F0 Slope</th><th>Risk</th><th>Transcript &amp; Diagnosis</th></tr></thead>
 <tbody>{''.join(rows_html)}</tbody></table></div></body></html>"""

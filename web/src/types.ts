@@ -74,6 +74,18 @@ export interface EvalResult {
   fair_wer?: number | null;
   negation_mismatch?: boolean;
   entity_mismatch?: boolean;
+  entity_report?: {
+    entity_mismatch?: boolean;
+    ordered_numbers_ref?: string[];
+    ordered_numbers_hyp?: string[];
+    swapped_slots?: { field: string; expected: string; actual: string }[];
+    missing_values?: { field: string; expected: string }[];
+    extra_values?: { field: string; actual: string }[];
+    mismatched_slots?: { field: string; expected: string; actual: string }[];
+  };
+  question_mark_mismatch?: boolean;
+  acoustic_prosody_mismatch?: boolean;
+  prosody_evidence_source?: "text_punctuation" | "acoustic_f0" | "both" | null;
   prosody_flip?: boolean;
   predicted_question: boolean | null;
   question_prob: number | null;
@@ -98,7 +110,23 @@ export interface RunPayload {
     n_eff: number;
     has_live_asr: boolean;
     bucket_counts: Record<string, number>;
-    failure_rate: { rate: number; ci_low: number; ci_high: number };
+    failure_rate: {
+      rate: number;
+      ci_low: number;
+      ci_high: number;
+      method?: string;
+      resampling_unit?: string;
+      n_boot?: number;
+      n_clips?: number;
+      n_groups?: number;
+      n_eff?: number;
+    };
+    failure_rate_independent_wilson?: {
+      rate: number;
+      ci_low: number;
+      ci_high: number;
+      method: string;
+    };
     acoustic_summary: {
       median_snr_db: number | null;
       median_hf_ratio: number | null;

@@ -345,18 +345,30 @@ export default function App() {
       setRecording(false);
       return;
     }
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+      setLiveErr("Microphone recording is not supported in this browser. Try uploading a .wav or .mp3 file instead.");
+      return;
+    }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       chunksRef.current = [];
-      const mr = new MediaRecorder(stream);
+      const preferredTypes = ["audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus", "audio/mp4"];
+      const mimeType = preferredTypes.find((t) => MediaRecorder.isTypeSupported?.(t)) ?? "";
+      const mr = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
       mediaRecRef.current = mr;
       mr.ondataavailable = (ev) => {
         if (ev.data.size > 0) chunksRef.current.push(ev.data);
       };
       mr.onstop = async () => {
         stream.getTracks().forEach((t) => t.stop());
-        const blob = new Blob(chunksRef.current, { type: mr.mimeType || "audio/webm" });
-        await handleFilePredict(new File([blob], "mic_capture.webm", { type: blob.type }));
+        const type = mr.mimeType || mimeType || "audio/webm";
+        const ext = type.includes("mp4") ? "m4a" : type.includes("ogg") ? "ogg" : "webm";
+        const blob = new Blob(chunksRef.current, { type });
+        if (blob.size === 0) {
+          setLiveErr("No audio captured. Please try speaking a bit longer.");
+          return;
+        }
+        await handleFilePredict(new File([blob], `mic_capture.${ext}`, { type }));
       };
       mr.start();
       setRecording(true);

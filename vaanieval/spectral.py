@@ -77,7 +77,12 @@ def load_audio_mono_16k(path: str | Path, target_sr: int = TARGET_SR) -> tuple[n
 
 
 def _estimate_blind_snr_db(y: np.ndarray, sr: int) -> float:
-    """Vectorized blind SNR estimate using P15 noise floor vs P85 speech energy."""
+    """Proxy blind SNR estimate (dB) using P85 active-frame energy vs P15 noise-floor energy.
+
+    WARNING: This is a heuristic estimate, NOT ground-truth SNR. It assumes at least
+    ~15% pause/noise frames and can under-estimate SNR on continuous speech, tones, or music.
+    Validate estimation error with `python scripts/validate_snr.py`.
+    """
     frame_len = max(128, int(0.025 * sr))
     hop = max(64, int(0.010 * sr))
     if len(y) < frame_len * 2:

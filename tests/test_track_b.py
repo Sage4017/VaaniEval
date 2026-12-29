@@ -33,9 +33,12 @@ def test_indic_normalizer_and_beyond_wer_scorer():
     assert neg["is_failure"] is True
     assert neg["deceptive_pass"] is True
 
-    # Prosody '?' vs '.' flip MUST fail!
+    # Punctuation '?' vs '.' flip MUST fail as text_punctuation mismatch (NOT acoustic prosody flip!)
     pros = score_pair("refund approved?", "refund approved.", is_question_ref=True, is_question_hyp=False)
-    assert pros["prosody_flip"] is True
+    assert pros["question_mark_mismatch"] is True
+    assert pros["acoustic_prosody_mismatch"] is False
+    assert pros["prosody_evidence_source"] == "text_punctuation"
+    assert pros["prosody_flip"] is False
     assert pros["failure_bucket"] == FailureBucket.PROSODY_FLIP
 
     # Silent API error -> SYSTEM_FAULT
@@ -619,4 +622,178 @@ def test_guard_8khz_pstn_narrowband_does_not_false_alarm():
     assert d.action.value == "PROCEED"
     assert d.risk_score < d.risk_threshold
     assert "PSTN" in d.reasons[0]
+
+
+def test_punctuation_vs_acoustic_prosody_separation():
+    from vaanieval.schemas import ProsodyFeatures
+
+    # Case 1: Punctuation changes ('?' -> '.'), but audio F0 is rising (matches question!)
+    rising_prosody = ProsodyFeatures(
+        speaker_median_f0_hz=160.0,
+        f0_terminal_slope_st_s=6.5,
+        f0_end_to_median_st=3.2,
+        tail_energy_slope_db_s=1.0,
+        voicing_confidence=0.85,
+    )
+    r1 = score_pair(
+        "refund approved?",
+        "refund approved.",
+        is_question_ref=True,
+        is_question_hyp=False,
+        prosody=rising_prosody,
+    )
+    assert r1["question_mark_mismatch"] is True
+    assert r1["acoustic_prosody_mismatch"] is False
+    assert r1["prosody_flip"] is False
+    assert r1["prosody_evidence_source"] == "text_punctuation"
+
+    # Case 2: Punctuation matches ('?' -> '?'), but audio F0 is strongly falling (contradicts question!)
+    falling_prosody = ProsodyFeatures(
+        speaker_median_f0_hz=160.0,
+        f0_terminal_slope_st_s=-6.0,
+        f0_end_to_median_st=-3.0,
+        tail_energy_slope_db_s=-2.0,
+        voicing_confidence=0.85,
+    )
+    r2 = score_pair(
+        "refund approved?",
+        "refund approved?",
+        is_question_ref=True,
+        is_question_hyp=True,
+        prosody=falling_prosody,
+    )
+    assert r2["question_mark_mismatch"] is False
+    assert r2["acoustic_prosody_mismatch"] is True
+    assert r2["prosody_flip"] is True
+    assert r2["prosody_evidence_source"] == "acoustic_f0"
+    assert r2["is_failure"] is True
+
+    # Case 3: Both punctuation AND audio F0 contradict reference question
+    r3 = score_pair(
+        "refund approved?",
+        "refund approved.",
+        is_question_ref=True,
+        is_question_hyp=False,
+        prosody=falling_prosody,
+    )
+    assert r3["question_mark_mismatch"] is True
+    assert r3["acoustic_prosody_mismatch"] is True
+    assert r3["prosody_evidence_source"] == "both"
+
+
+def test_typed_entity_slot_matching_detects_swaps_missing_extra():
+    # Swapped OTP and backup code with explicit slot schema MUST be detected
+    slots = [
+        {"field": "otp", "value": "502"},
+        {"field": "backup_code", "value": "301"},
+    ]
+    swap_typed = score_pair(
+        "otp 502 and backup code 301",
+        "otp 301 and backup code 502",
+        critical_entities=slots,
+    )
+    assert swap_typed["entity_mismatch"] is True
+    assert swap_typed["is_failure"] is True
+    assert len(swap_typed["entity_report"]["swapped_slots"]) == 2
+
+    # Swapped values WITHOUT explicit slot schema MUST still be detected (order-preserving, never sorted)
+    swap_untyped = score_pair(
+        "otp 502 backup 301",
+        "otp 301 backup 502",
+    )
+    assert swap_untyped["entity_mismatch"] is True
+    assert len(swap_untyped["entity_report"]["swapped_slots"]) == 2
+
+    # Missing value reported distinctly
+    miss = score_pair("otp 502 backup 301", "otp 502 backup")
+    assert miss["entity_mismatch"] is True
+    assert miss["entity_report"]["missing_values"] == [{"field": "numeric", "expected": "301"}]
+    assert miss["entity_report"]["extra_values"] == []
+
+    # Extra value reported distinctly
+    extra = score_pair("otp 502", "otp 502 code 999")
+    assert extra["entity_mismatch"] is True
+    assert extra["entity_report"]["extra_values"] == [{"field": "numeric", "actual": "999"}]
+
+    # Repeated values: dropping one duplicate MUST be detected
+    rep = score_pair("code 502 and backup 502", "code 502 and backup")
+    assert rep["entity_mismatch"] is True
+    assert rep["entity_report"]["missing_values"] == [{"field": "numeric", "expected": "502"}]
+
+    # Format normalization preserves field/value associations
+    fmt = score_pair(
+        "amount 1,50,000 rs and flat ४०२",
+        "amount 150000 inr and flat 402",
+        critical_entities=[{"field": "amount", "value": "1,50,000"}, {"field": "flat", "value": "४०२"}],
+    )
+    assert fmt["entity_mismatch"] is False
+
+
+def test_server_bounded_upload_limit():
+    import asyncio
+    from fastapi import HTTPException
+    from vaanieval.server import MAX_UPLOAD_BYTES, _read_upload_bounded
+
+    class _FakeUpload:
+        def __init__(self, total_bytes: int):
+            self.remaining = total_bytes
+            self.bytes_read = 0
+
+        async def read(self, n: int = -1) -> bytes:
+            if self.remaining <= 0:
+                return b""
+            take = self.remaining if n < 0 else min(n, self.remaining)
+            self.remaining -= take
+            self.bytes_read += take
+            return b"\x00" * take
+
+    # Below limit -> accepted
+    u_below = _FakeUpload(MAX_UPLOAD_BYTES - 1)
+    assert len(asyncio.run(_read_upload_bounded(u_below, max_bytes=MAX_UPLOAD_BYTES))) == MAX_UPLOAD_BYTES - 1
+
+    # Exactly at limit -> accepted
+    u_exact = _FakeUpload(MAX_UPLOAD_BYTES)
+    assert len(asyncio.run(_read_upload_bounded(u_exact, max_bytes=MAX_UPLOAD_BYTES))) == MAX_UPLOAD_BYTES
+
+    # Above limit -> rejected with 413 WITHOUT reading the full oversized body
+    u_over = _FakeUpload(MAX_UPLOAD_BYTES * 4)
+    try:
+        asyncio.run(_read_upload_bounded(u_over, max_bytes=MAX_UPLOAD_BYTES))
+        assert False, "Expected HTTPException 413"
+    except HTTPException as exc:
+        assert exc.status_code == 413
+    assert u_over.bytes_read <= MAX_UPLOAD_BYTES + 1
+    assert u_over.bytes_read < MAX_UPLOAD_BYTES * 4
+
+    # End-to-end FastAPI TestClient 413 check on /api/predict and /api/transcribe
+    from fastapi.testclient import TestClient
+    from vaanieval import server as srv
+
+    client = TestClient(srv.app)
+    oversized = b"\x00" * (MAX_UPLOAD_BYTES + 1024)
+    r_pred = client.post("/api/predict", files={"file": ("big.wav", oversized, "audio/wav")})
+    assert r_pred.status_code == 413
+    r_tx = client.post("/api/transcribe", files={"file": ("big.wav", oversized, "audio/wav")})
+    assert r_tx.status_code == 413
+
+
+def test_portable_json_model_weights_parity(tmp_path: Path):
+    import numpy as np
+    from vaanieval.guard import VaaniGuard, export_portable_weights
+
+    # Export current bundle into temp JSON and verify VaaniGuard loads it with matching output
+    json_path = export_portable_weights("models", tmp_path / "model_weights.json")
+    assert json_path.exists()
+
+    g_json = VaaniGuard.from_bundle(tmp_path)
+    g_pkl = VaaniGuard.from_bundle("models")
+    sr = 16000
+    t = np.linspace(0, 1.0, sr, endpoint=False)
+    y = (0.25 * np.sin(2.0 * np.pi * 220.0 * t)).astype(np.float32)
+
+    d_json = g_json.check_waveform(y, sr, text="refund approved")
+    d_pkl = g_pkl.check_waveform(y, sr, text="refund approved")
+    assert d_json.action == d_pkl.action
+    assert abs(d_json.risk_score - d_pkl.risk_score) < 1e-3
+    assert d_json.ood_flagged == d_pkl.ood_flagged
 
