@@ -103,8 +103,23 @@ class VaaniGuard:
             cost_fp=cost_fp,
         )
 
-    def _heuristic_risk(self, f: SpectralFeatures) -> tuple[float, list[str]]:
-        score = 0.10
+    def _is_clean_narrowband_pstn(self, f: SpectralFeatures) -> bool:
+        """Detect clean 8 kHz Indian PSTN/G.711 telephony (brick-wall 3.4 kHz cutoff, high SNR).
+
+        Real human speech carries 20-45% energy below 300 Hz (F0 fundamental) plus 55-80% in
+        300-3400 Hz, so an 8 kHz PSTN channel has >=99% of energy <=3.4 kHz (<0.25% above 3.4 kHz)
+        while maintaining clean SNR (>=18 dB), no 50 Hz hum, and no clipping.
+        """
+        return bool(
+            f.high_freq_ratio < 0.0025
+            and (f.low_freq_ratio + f.phone_band_ratio) >= 0.99
+            and f.snr_est_db >= 18.0
+            and f.hum_50hz_zscore < 4.0
+            and f.clipping_ratio < 0.005
+        )
+
+    def _heuristic_risk(self, f: SpectralFeatures, *, narrowband_pstn: bool = False) -> tuple[float, list[str]]:
+        score = 0.08 if narrowband_pstn else 0.10
         reasons: list[str] = []
         if f.snr_est_db < 8.0:
             score += 0.42
@@ -112,7 +127,10 @@ class VaaniGuard:
         elif f.snr_est_db < 14.0:
             score += 0.18
             reasons.append(f"Moderate noise (blind SNR ~{f.snr_est_db:.1f} dB)")
-        if f.high_freq_ratio < 0.002:
+        elif narrowband_pstn and f.snr_est_db < 22.0:
+            score += 0.10
+            reasons.append(f"Moderate PSTN line noise (SNR ~{f.snr_est_db:.1f} dB)")
+        if not narrowband_pstn and f.high_freq_ratio < 0.002:
             score += 0.25
             reasons.append(f"Heavily muffled >3.4 kHz band ({f.high_freq_ratio*100:.2f}%)")
         if f.hum_50hz_zscore >= 4.0:
@@ -144,28 +162,33 @@ class VaaniGuard:
         ood_flag = False
         maha_d2: Optional[float] = None
         reasons: list[str] = []
+        narrowband_pstn = self._is_clean_narrowband_pstn(spec)
 
         if self.model is not None:
-            prob = float(self.model.predict_proba(x)[0, 1])
+            raw_prob = float(self.model.predict_proba(x)[0, 1])
             try:
                 named = getattr(self.model, "named_steps", {})
                 scaler = self.scaler or named.get("scaler")
                 clf = self.base_clf or named.get("clf")
-                if scaler is not None and clf is not None and hasattr(clf, "coef_"):
-                    z = scaler.transform(x)[0]
-                    contrib = clf.coef_[0] * z
-                    top_idx = np.argsort(contrib)[::-1][:2]
-                    for idx in top_idx:
-                        if contrib[idx] > 0.15:
-                            reasons.append(_PLAIN_REASONS[SPECTRAL_FEATURE_NAMES[int(idx)]])
                 if self.ood is not None and scaler is not None:
                     z_ood = scaler.transform(x)
                     maha_d2 = float(self.ood.mahalanobis(z_ood)[0])
                     ood_flag = maha_d2 > self.ood_cutoff
+                if narrowband_pstn:
+                    prob, reasons = self._heuristic_risk(spec, narrowband_pstn=True)
+                else:
+                    prob = raw_prob
+                    if scaler is not None and clf is not None and hasattr(clf, "coef_"):
+                        z = scaler.transform(x)[0]
+                        contrib = clf.coef_[0] * z
+                        top_idx = np.argsort(contrib)[::-1][:2]
+                        for idx in top_idx:
+                            if contrib[idx] > 0.15:
+                                reasons.append(_PLAIN_REASONS[SPECTRAL_FEATURE_NAMES[int(idx)]])
             except Exception:
-                pass
+                prob = raw_prob
         else:
-            prob, reasons = self._heuristic_risk(spec)
+            prob, reasons = self._heuristic_risk(spec, narrowband_pstn=narrowband_pstn)
 
         prompts = REGIONAL_PROMPTS.get(lang, REGIONAL_PROMPTS["en-IN"])
         silence_halluc = spec.rms_db < -42.0 and len(text.strip()) >= 3
@@ -211,7 +234,10 @@ class VaaniGuard:
             action = GuardAction.PROCEED
             bucket = FailureBucket.PASS
             if not reasons:
-                reasons.append(f"Clean audio (SNR ~{spec.snr_est_db:.1f} dB, risk {prob*100:.0f}%).")
+                if narrowband_pstn:
+                    reasons.append(f"Clean 8 kHz PSTN line (SNR ~{spec.snr_est_db:.1f} dB, narrowband-calibrated risk {prob*100:.0f}%).")
+                else:
+                    reasons.append(f"Clean audio (SNR ~{spec.snr_est_db:.1f} dB, risk {prob*100:.0f}%).")
             reply = ""
 
         return GuardDecision(

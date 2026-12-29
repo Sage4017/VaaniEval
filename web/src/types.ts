@@ -236,6 +236,41 @@ export interface GuardBench {
   max_ms: number;
 }
 
+export interface FieldTelephonyCatch {
+  id: string;
+  language: string;
+  category: string;
+  bucket: string;
+  transcribe_excerpt: string;
+  codemix_excerpt: string;
+  impact: string;
+}
+
+export interface FieldTelephonyPayload {
+  source: string;
+  n_calls: number;
+  n_turns: number;
+  total_duration_s: number;
+  languages: Record<string, number>;
+  acoustics: {
+    median_snr_db: number;
+    median_hf_above_3400hz_pct: number;
+    median_phone_band_300_3400hz_pct: number;
+    wideband_hf_benchmark_pct: number;
+    pstn_container_mismatch_detected: boolean;
+  };
+  guardrail_pstn_calibration: {
+    before_wideband_model: Record<string, number>;
+    after_pstn_calibrated: Record<string, number>;
+    before_alert_pct: number;
+    after_alert_pct: number;
+    false_alert_drop_pp: number;
+    cpu_p50_ms: number;
+    cpu_p95_ms: number;
+  };
+  anonymized_catches: FieldTelephonyCatch[];
+}
+
 export interface TtsAuditItem {
   slug: string;
   language: string;

@@ -11,7 +11,7 @@
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-vaanieval--wheat.vercel.app-2F81F7.svg?style=flat-square)](https://vaanieval-wheat.vercel.app)
 [![License: MIT](https://img.shields.io/badge/License-MIT-0B0C0E.svg?style=flat-square)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11+-2F81F7.svg?style=flat-square)](pyproject.toml)
-[![Tests](https://img.shields.io/badge/pytest-25%2F25%20passed-22C55E.svg?style=flat-square)](tests/)
+[![Tests](https://img.shields.io/badge/pytest-26%2F26%20passed-22C55E.svg?style=flat-square)](tests/)
 [![Datasets: CC-BY-4.0](https://img.shields.io/badge/Datasets-CC--BY--4.0-64748B.svg?style=flat-square)](#datasets--reproducibility)
 [![Track: Open Initiative](https://img.shields.io/badge/Sarvam%20Hackathon-Open%20Initiative-0B0C0E.svg?style=flat-square)](#license--attribution)
 
@@ -137,6 +137,17 @@ We report null and confounded results directly instead of chasing inflated AUC:
 - **Acoustic risk predictor (`StratifiedGroupKFold`):** `LR AUC = 0.448`, `RF = 0.428`, `SNR-only = 0.584`, `dataset_id_cheat_audit = 0.622`, `BSS = -0.271`. Because both public corpora are clean near-field recordings (`median SNR 26.5 dB`), `saaras:v4` is noise-resistant there — errors stem from code-switch mode & vocabulary. Adding `10–20` real noisy phone clips into `data/custom/` is the intended next step to stress-test low-SNR prediction.
 - **Balanced `?` vs `.` prosody ablation (`104` turns, `24` Hindi `?` + `24` Marathi `?`):** `language_shortcut_audit = 0.342` (confounding eliminated). `Text + Prev-Turn` achieved `AUC = 0.649 [0.518–0.771]`, `Fusion` `0.612 [0.515–0.735]`, and `Fourier F0 only` `0.476 [0.405–0.601]` — confirming conversational Hindi/Marathi WH-questions often fall in pitch, so lexical + dialogue context remain essential alongside `F0`.
 
+### 5. Real Indian Telephony Field Validation (`4` Production Calls · `45` Turns · PII-Free)
+
+Audited locally on `5.7` minutes of real Indian D2C order-confirmation & delivery calls across **Hindi (`hi-IN`)**, **Indian English (`en-IN`)**, and **Tamil (`ta-IN`)** (raw audio stays strictly local in gitignored `data/custom/` — zero PII committed):
+
+| Real Production Catch | Language | Finding |
+| :--- | :---: | :--- |
+| **Silent Financial Amount Drop** | `ta-IN` | On a live order call (`₹399` + `₹100` delivery = `₹499`), `saaras:v4` `mode=codemix` silently dropped two zeroes to **`₹1 delivery charge`** — caught immediately by VaaniEval's numeric entity gate as a deceptive WER pass. |
+| **D2C Brand Drift Without Keyterms** | `hi-IN` | Blind `mode=codemix` mangled the same brand (**"Deja Vu"**) two different ways in one call (**`"Dejagu"`** on Turn 12, **`"Dejahub"`** on Turn 14) — proving why keyterm Auto-Fix + CI regression gates matter. |
+| **Live `?` vs `.` Prosody Flip** | `hi-IN` | Statement vs. question punctuation flipped between `transcribe` (`।`) and `codemix` (`?`); `VaaniGuard` flagged the exact turn for intonation confirmation. |
+| **8 kHz PSTN Narrowband Calibration** | `hi-IN / en-IN / ta-IN` | Welch PSD exposed **`0.03%`** median energy `>3.4 kHz` across all 4 calls (including a `48 kHz` export containing upsampled 8 kHz PSTN audio). Adding narrowband PSTN calibration to `VaaniGuard` cut false alerts from **`95.6% → 20.0%` (`-75.6 pp`)** while keeping real prosody & OOD escalations intact. |
+
 ---
 
 ## Architecture
@@ -179,7 +190,7 @@ For zero net latency overhead, run it concurrently with STT via `await guard.che
 ## Quickstart
 
 ```bash
-# 1. Install Python package & run offline verification suite (25 tests)
+# 1. Install Python package & run offline verification suite (26 tests)
 pip install -e ".[dev]"
 pytest -q
 

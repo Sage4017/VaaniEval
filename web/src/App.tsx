@@ -47,10 +47,12 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { TextScramble } from "@/components/ui/text-scramble";
+import { analyzeAudioFileInBrowser, scoreIndicPairInBrowser } from "@/lib/browserDsp";
 import { cn } from "@/lib/utils";
 import type {
   CalibrationReport,
   EvalResult,
+  FieldTelephonyPayload,
   GuardBench,
   JudgeStabilityReport,
   KeytermFix,
@@ -140,6 +142,11 @@ export default function App() {
   const [liveMode, setLiveMode] = useState(false);
   const [availableRuns, setAvailableRuns] = useState<{ id: string; n?: number }[]>([]);
   const [activeRunId, setActiveRunId] = useState<string>("demo");
+  const [fieldData, setFieldData] = useState<FieldTelephonyPayload | null>(null);
+
+  // Beyond-WER live playground state
+  const [pgRef, setPgRef] = useState("Product price 399 rupees · 100 rupees delivery charge · total 499");
+  const [pgHyp, setPgHyp] = useState("Product price ₹399 · ₹1 delivery charge · total ₹499");
 
   // API Traces table filters
   const [search, setSearch] = useState("");
@@ -166,6 +173,9 @@ export default function App() {
     };
     audio_url?: string | null;
     clip_ref?: string;
+    psd_freqs_hz?: number[];
+    psd_db?: number[];
+    engine?: string;
   } | null>(null);
   const [liveBusy, setLiveBusy] = useState(false);
   const [liveErr, setLiveErr] = useState("");
@@ -188,9 +198,10 @@ export default function App() {
       fetch("/demo/three_arm_ablation.json").then((r) => (r.ok ? r.json() : null)),
       fetch("/demo/judge_stability.json").then((r) => (r.ok ? r.json() : null)),
       fetch("/demo/tts_audit.json").then((r) => (r.ok ? r.json() : [])),
+      fetch("/demo/field_telephony.json").then((r) => (r.ok ? r.json() : null)),
       fetch("/api/health").then((r) => (r.ok ? r.json() : null)).catch(() => null),
       fetch("/api/runs").then((r) => (r.ok ? r.json() : null)).catch(() => null),
-    ]).then(([rData, cData, mData, kData, bData, taData, jsData, ttsData, health, runsList]) => {
+    ]).then(([rData, cData, mData, kData, bData, taData, jsData, ttsData, fieldJson, health, runsList]) => {
       setRun(rData);
       setCal(cData);
       setCard(mData);
@@ -199,6 +210,7 @@ export default function App() {
       setThreeArm(taData);
       setJudgeStab(jsData);
       setTtsAudit(Array.isArray(ttsData) ? ttsData : []);
+      setFieldData(fieldJson);
       setLiveMode(Boolean(health && health.mode === "live"));
       if (runsList && Array.isArray(runsList.runs)) {
         setAvailableRuns(runsList.runs.filter((x: { n?: number }) => typeof x.n === "number"));
@@ -286,22 +298,39 @@ export default function App() {
 
   async function handleFilePredict(file: File) {
     setLiveErr("");
-    if (!liveMode) {
-      setLiveErr("Static preview active. Run `vaanieval serve` locally to score uploaded audio files.");
-      return;
-    }
     setLiveBusy(true);
     try {
-      const fd = new FormData();
-      fd.append("file", file);
-      fd.append("text", liveText);
-      fd.append("prev_turn", livePrev);
-      fd.append("language", liveLang);
-      fd.append("cost_fn", String(costFn));
-      fd.append("cost_fp", "1");
-      const resp = await fetch("/api/predict", { method: "POST", body: fd });
-      if (!resp.ok) throw new Error(await resp.text());
-      setLiveResult(await resp.json());
+      if (liveMode) {
+        const fd = new FormData();
+        fd.append("file", file);
+        fd.append("text", liveText);
+        fd.append("prev_turn", livePrev);
+        fd.append("language", liveLang);
+        fd.append("cost_fn", String(costFn));
+        fd.append("cost_fp", "1");
+        const resp = await fetch("/api/predict", { method: "POST", body: fd });
+        if (!resp.ok) throw new Error(await resp.text());
+        const data = await resp.json();
+        setLiveResult({
+          ...data,
+          audio_url: URL.createObjectURL(file),
+          engine: "Local FastAPI",
+        });
+      } else {
+        const res = await analyzeAudioFileInBrowser(file, {
+          text: liveText,
+          prevTurn: livePrev,
+          language: liveLang,
+          costFn,
+        });
+        setLiveResult({
+          decision: res.decision,
+          audio_url: res.audio_url,
+          psd_freqs_hz: res.psd_freqs_hz,
+          psd_db: res.psd_db,
+          engine: "Browser Web Audio DSP",
+        });
+      }
     } catch (e: unknown) {
       setLiveErr(String(e instanceof Error ? e.message : e));
     } finally {
@@ -316,10 +345,6 @@ export default function App() {
       setRecording(false);
       return;
     }
-    if (!liveMode) {
-      setLiveErr("Live microphone scoring requires local FastAPI (`vaanieval serve`). You can still test any bundled clip below.");
-      return;
-    }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       chunksRef.current = [];
@@ -330,8 +355,8 @@ export default function App() {
       };
       mr.onstop = async () => {
         stream.getTracks().forEach((t) => t.stop());
-        const blob = new Blob(chunksRef.current, { type: "audio/webm" });
-        await handleFilePredict(new File([blob], "mic_capture.webm", { type: "audio/webm" }));
+        const blob = new Blob(chunksRef.current, { type: mr.mimeType || "audio/webm" });
+        await handleFilePredict(new File([blob], "mic_capture.webm", { type: blob.type }));
       };
       mr.start();
       setRecording(true);
@@ -625,6 +650,63 @@ export default function App() {
               <em>&ldquo;.&rdquo;</em>.
             </p>
           </Card>
+
+          {/* Real Indian Telephony Field Validation (PII-Free Production Audit) */}
+          {fieldData && (
+            <Card className="border-rule bg-sheet p-5 shadow-none">
+              <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h2 className="text-[14px] font-semibold text-ink">
+                      Real Indian Telephony Field Validation
+                    </h2>
+                    <Badge variant="outline" className="border-forest/30 bg-forest-soft font-mono text-[10px] text-forest">
+                      PII-Free · {fieldData.n_calls} Production Calls · {fieldData.n_turns} Turns
+                    </Badge>
+                  </div>
+                  <p className="mt-1 text-xs text-ink-soft">
+                    Audited on real Indian D2C order-confirmation calls ({Object.keys(fieldData.languages).join(" · ")}, {(fieldData.total_duration_s / 60).toFixed(1)} min). Raw audio stays strictly local.
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <div className="rounded-lg border border-rule bg-paper px-3 py-1.5 text-right">
+                    <div className="text-[10px] uppercase tracking-wider text-ink-faint">8 kHz PSTN &gt;3.4 kHz</div>
+                    <div className="font-mono text-sm font-semibold text-ink">
+                      {fieldData.acoustics.median_hf_above_3400hz_pct.toFixed(2)}%
+                    </div>
+                  </div>
+                  <div className="rounded-lg border border-forest/25 bg-forest-soft/50 px-3 py-1.5 text-right">
+                    <div className="text-[10px] uppercase tracking-wider text-forest">PSTN False-Alert Drop</div>
+                    <div className="font-mono text-sm font-semibold text-forest">
+                      {fieldData.guardrail_pstn_calibration.before_alert_pct}% → {fieldData.guardrail_pstn_calibration.after_alert_pct}% (-{fieldData.guardrail_pstn_calibration.false_alert_drop_pp} pp)
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid gap-3 md:grid-cols-2">
+                {fieldData.anonymized_catches.map((item) => (
+                  <div key={item.id} className="rounded-lg border border-rule bg-paper p-3.5">
+                    <div className="mb-1.5 flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-ink">{item.category}</span>
+                      <Badge variant="outline" className={cn("font-mono text-[10px]", statusBadgeClass(item.bucket))}>
+                        {item.language} · {statusCode(item.bucket)}
+                      </Badge>
+                    </div>
+                    <div className="space-y-1 font-mono text-[11px]">
+                      <div className="text-ink-soft">
+                        <span className="text-ink-faint">transcribe:</span> {item.transcribe_excerpt}
+                      </div>
+                      <div className="text-ochre">
+                        <span className="text-ink-faint">codemix:</span> {item.codemix_excerpt}
+                      </div>
+                    </div>
+                    <p className="mt-2 text-[11.5px] leading-relaxed text-ink-faint">{item.impact}</p>
+                  </div>
+                ))}
+              </div>
+            </Card>
+          )}
         </TabsContent>
 
         {/* ================= TAB 2: CALL TRACES (PaceUI API Traces Table!) ================= */}
@@ -1095,6 +1177,90 @@ export default function App() {
               </CardContent>
             </Card>
 
+            <Card className="border-rule bg-sheet shadow-none">
+              <CardHeader className="pb-3">
+                <CardTitle className="text-sm font-semibold">Interactive Beyond-WER Playground</CardTitle>
+                <CardDescription className="text-xs">
+                  Test Hindi, Marathi, Tamil, Telugu, Kannada, Bengali, Gujarati, or Hinglish traps live.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                <div className="flex flex-wrap gap-1.5">
+                  {[
+                    {
+                      label: "Tamil ₹100→₹1",
+                      ref: "Product price 399 rupees · 100 rupees delivery charge · total 499",
+                      hyp: "Product price ₹399 · ₹1 delivery charge · total ₹499",
+                    },
+                    {
+                      label: "पाँच सौ → 500",
+                      ref: "मुझे पाँच सौ रुपये चाहिए",
+                      hyp: "मुझे 500 रुपये चाहिए",
+                    },
+                    {
+                      label: "Negation drop",
+                      ref: "please mera current order cancel mat karo",
+                      hyp: "please mera current order cancel karo",
+                    },
+                    {
+                      label: "Loop hallucination",
+                      ref: "ठीक है धन्यवाद",
+                      hyp: "धन्यवाद धन्यवाद धन्यवाद",
+                    },
+                  ].map((ex) => (
+                    <button
+                      key={ex.label}
+                      type="button"
+                      onClick={() => {
+                        setPgRef(ex.ref);
+                        setPgHyp(ex.hyp);
+                      }}
+                      className="rounded-md border border-rule bg-paper px-2.5 py-1 font-mono text-[11px] text-ink-soft transition-colors hover:border-primary hover:text-ink"
+                    >
+                      {ex.label}
+                    </button>
+                  ))}
+                </div>
+                <div className="space-y-2">
+                  <Input
+                    value={pgRef}
+                    onChange={(e) => setPgRef(e.target.value)}
+                    placeholder="Reference (what caller said)"
+                    className="border-rule bg-paper text-xs"
+                  />
+                  <Input
+                    value={pgHyp}
+                    onChange={(e) => setPgHyp(e.target.value)}
+                    placeholder="ASR output (candidate transcript)"
+                    className="border-rule bg-paper text-xs"
+                  />
+                </div>
+                {(() => {
+                  const sc = scoreIndicPairInBrowser(pgRef, pgHyp);
+                  return (
+                    <div className="rounded-lg border border-rule bg-paper p-3 space-y-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <Badge variant="outline" className={cn("font-mono text-[10px]", statusBadgeClass(sc.bucket))}>
+                            {bucketText(sc.bucket)}
+                          </Badge>
+                          {sc.deceptivePass && (
+                            <Badge variant="outline" className="border-brick/30 bg-brick-soft font-mono text-[10px] text-brick">
+                              Deceptive WER Pass
+                            </Badge>
+                          )}
+                        </div>
+                        <span className="font-mono text-[11px] text-ink-soft">
+                          Vanilla {(sc.vanillaWer * 100).toFixed(0)}% · Fair {(sc.fairWer * 100).toFixed(0)}%
+                        </span>
+                      </div>
+                      <p className="text-xs text-ink-soft">{sc.reasons.join(" ")}</p>
+                    </div>
+                  );
+                })()}
+              </CardContent>
+            </Card>
+
             {ttsAudit.length > 0 && (
               <Card className="border-rule bg-sheet shadow-none">
                 <CardHeader className="pb-2">
@@ -1125,9 +1291,14 @@ export default function App() {
 
           <Card className="h-fit border-rule bg-sheet shadow-none">
             <CardHeader>
-              <CardTitle className="text-sm font-semibold">Live Clip Tester (τ* = {tau.toFixed(2)})</CardTitle>
+              <div className="flex items-center justify-between gap-2">
+                <CardTitle className="text-sm font-semibold">Live Clip Tester (τ* = {tau.toFixed(2)})</CardTitle>
+                <Badge variant="outline" className="border-forest/30 bg-forest-soft font-mono text-[10px] text-forest">
+                  {liveMode ? "Local FastAPI" : "Browser Web Audio DSP"}
+                </Badge>
+              </div>
               <CardDescription className="text-xs">
-                Upload audio, record live via microphone (local mode), or test any bundled real call.
+                Upload audio, record live via microphone right in your browser, or test any bundled real call.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
@@ -1159,7 +1330,9 @@ export default function App() {
                   {liveBusy ? "Analyzing audio..." : "Choose an audio file (.wav, .mp3, .webm)"}
                 </div>
                 <div className="mt-0.5 text-[11px] text-ink-faint">
-                  {liveMode ? "Runs local /api/predict" : "Start locally with: vaanieval serve"}
+                  {liveMode
+                    ? "Runs local FastAPI /api/predict"
+                    : "Runs live in-browser Fourier FFT + SNR + 50 Hz hum + VAD cutoff"}
                 </div>
                 <input
                   type="file"
@@ -1209,9 +1382,14 @@ export default function App() {
               {liveResult && (
                 <div className="space-y-2 border-t border-rule pt-4">
                   <div className="flex items-center justify-between gap-2">
-                    <Badge variant="outline" className={cn("font-mono text-[10px]", actionBadgeClass(liveResult.decision.action))}>
-                      {liveResult.decision.action}
-                    </Badge>
+                    <div className="flex items-center gap-2">
+                      <Badge variant="outline" className={cn("font-mono text-[10px]", actionBadgeClass(liveResult.decision.action))}>
+                        {liveResult.decision.action}
+                      </Badge>
+                      {liveResult.engine && (
+                        <span className="font-mono text-[10px] text-ink-faint">{liveResult.engine}</span>
+                      )}
+                    </div>
                     <span className="font-mono text-[11px] text-ink-faint">
                       {liveResult.decision.latency_ms} ms · risk {(liveResult.decision.risk_score * 100).toFixed(0)}%
                     </span>
@@ -1227,6 +1405,14 @@ export default function App() {
                   )}
                   {liveResult.audio_url && (
                     <WaveformPlayer src={liveResult.audio_url} barCount={36} compact />
+                  )}
+                  {liveResult.psd_freqs_hz && liveResult.psd_db && liveResult.psd_freqs_hz.length > 0 && (
+                    <div className="pt-1">
+                      <div className="mb-1 text-[10px] uppercase tracking-wider text-ink-faint">
+                        Live Welch PSD (30 Hz – 8 kHz)
+                      </div>
+                      <PsdMiniChart freqs={liveResult.psd_freqs_hz} db={liveResult.psd_db} />
+                    </div>
                   )}
                 </div>
               )}

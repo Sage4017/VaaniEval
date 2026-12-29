@@ -1,0 +1,73 @@
+{
+  "source": "Private Indian D2C Voice-Agent Production Calls (anonymized aggregate — zero raw audio or PII published)",
+  "n_calls": 4,
+  "n_turns": 45,
+  "total_duration_s": 343.5,
+  "languages": {
+    "hi-IN": 27,
+    "en-IN": 8,
+    "ta-IN": 10
+  },
+  "acoustics": {
+    "median_snr_db": 31.2,
+    "median_hf_above_3400hz_pct": 0.03,
+    "median_phone_band_300_3400hz_pct": 66.3,
+    "wideband_hf_benchmark_pct": 6.8,
+    "pstn_container_mismatch_detected": true
+  },
+  "guardrail_pstn_calibration": {
+    "before_wideband_model": {
+      "CONFIRM": 42,
+      "ESCALATE": 2,
+      "RETRY": 1
+    },
+    "after_pstn_calibrated": {
+      "PROCEED": 34,
+      "CONFIRM": 9,
+      "ESCALATE": 2
+    },
+    "before_alert_pct": 95.6,
+    "after_alert_pct": 20.0,
+    "false_alert_drop_pp": 75.6,
+    "cpu_p50_ms": 42.91,
+    "cpu_p95_ms": 59.53
+  },
+  "anonymized_catches": [
+    {
+      "id": "call_04_ta_amount",
+      "language": "ta-IN",
+      "category": "Silent Financial Amount Drop",
+      "bucket": "LINGUISTIC_DOMAIN_FAIL",
+      "transcribe_excerpt": "Product price 399 rupees · 100 rupees delivery charge · total 499 rupees",
+      "codemix_excerpt": "Product price ₹399 · ₹1 delivery charge · total ₹499",
+      "impact": "saaras:v4 mode=codemix silently dropped two zeroes (₹100 → ₹1) on a live Tamil order call; VaaniEval's numeric entity gate catches it immediately as a deceptive pass."
+    },
+    {
+      "id": "call_01_hi_brand",
+      "language": "hi-IN",
+      "category": "D2C Brand Hallucination Without Keyterms",
+      "bucket": "LINGUISTIC_DOMAIN_FAIL",
+      "transcribe_excerpt": "देजावू फ्रेगरेंस की गंगाजल परफ्यूम की 50 एम एल...",
+      "codemix_excerpt": "Turn 12: 'Dejagu fragrance' / Turn 14: 'Dejahub Fragrance'",
+      "impact": "Blind codemix mangled the same product name ('Deja Vu') two different ways in one call — proving why keyterm Auto-Fix + CI regression gating is required."
+    },
+    {
+      "id": "call_01_hi_prosody",
+      "language": "hi-IN",
+      "category": "Live '?' vs '.' Prosody Flip",
+      "bucket": "PROSODY_FLIP",
+      "transcribe_excerpt": "...हल्की मसालों जैसी या थोड़ी गहरी और वार्म।",
+      "codemix_excerpt": "...हल्की मसालों जैसी या थोड़ी गहरी और warm?",
+      "impact": "Statement vs. question punctuation flipped between modes; VaaniGuard's F0 prosody detector flagged this exact turn for confirmation."
+    },
+    {
+      "id": "call_03_pstn_container",
+      "language": "hi-IN",
+      "category": "Hidden 8 kHz Narrowband Inside 48 kHz Container",
+      "bucket": "ACOUSTIC_FAIL",
+      "transcribe_excerpt": "Exported at 48,000 Hz stereo container metadata",
+      "codemix_excerpt": "Welch PSD >3.4 kHz energy = 0.025% (true 8 kHz PSTN narrowband)",
+      "impact": "Fourier PSD exposed 8 kHz PSTN audio inside a 48 kHz export; adding narrowband PSTN calibration cut false alerts from 95.6% down to 20.0% (-75.6 pp)."
+    }
+  ]
+}

@@ -588,3 +588,35 @@ def test_multi_indic_negation_and_confusable_numerals():
     assert miss["entity_mismatch"] is True
     assert miss["is_failure"] is True
 
+
+def test_guard_8khz_pstn_narrowband_does_not_false_alarm():
+    from vaanieval.guard import VaaniGuard
+    from vaanieval.schemas import ProsodyFeatures
+
+    guard = VaaniGuard.from_bundle("models", cost_fn=5.0, cost_fp=1.0)
+    pstn_clean = SpectralFeatures(
+        duration_s=4.0,
+        rms_db=-20.0,
+        snr_est_db=31.0,
+        low_freq_ratio=0.30,
+        phone_band_ratio=0.6996,
+        high_freq_ratio=0.0004,
+        spectral_centroid_hz=920.0,
+        spectral_bandwidth_hz=680.0,
+        spectral_flatness=0.015,
+        hum_50hz_zscore=0.5,
+        clipping_ratio=0.0,
+        zero_crossing_rate=0.05,
+    )
+    stmt = ProsodyFeatures(
+        speaker_median_f0_hz=180.0,
+        f0_terminal_slope_st_s=-4.0,
+        f0_end_to_median_st=-1.5,
+        tail_energy_slope_db_s=-2.0,
+        voicing_confidence=0.8,
+    )
+    d = guard._decide_from_features(pstn_clean, stmt, text="आपका ऑर्डर कन्फर्म हो गया है।", language="hi-IN")
+    assert d.action.value == "PROCEED"
+    assert d.risk_score < d.risk_threshold
+    assert "PSTN" in d.reasons[0]
+
