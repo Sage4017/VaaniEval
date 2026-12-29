@@ -33,37 +33,32 @@ Open **[vaanieval-wheat.vercel.app](https://vaanieval-wheat.vercel.app)** in Chr
 
 ---
 
-## Watch the Live Product Walkthrough (2:01 · 1080p)
+## Watch VaaniEval in Action
 
-<div align="center">
-
-<a href="https://vaanieval-wheat.vercel.app/demo/vaanieval-product-demo.mp4">
-  <img src="docs/assets/product-demo-poster.png" alt="Watch VaaniEval 2-minute Live Product Walkthrough (1080p)" width="100%" />
-</a>
-
-<sub>
-  <strong>Full 2-minute live walkthrough of vaanieval-wheat.vercel.app</strong> (voiced with Sarvam Instant Voice Cloning) ·
-  <a href="https://vaanieval-wheat.vercel.app/demo/vaanieval-product-demo.mp4"><strong>Watch Walkthrough MP4 ↗</strong></a> ·
-  <a href="web/public/demo/vaanieval-product-demo.mp4">Repo MP4 (11.2 MB)</a>
-</sub>
-
-<br /><br />
-
-<details>
-<summary><strong>Also watch the 55-second Launch Film (0:55 · 1080p)</strong></summary>
-<br />
-<a href="https://vaanieval-wheat.vercel.app/demo/vaanieval-launch.mp4">
-  <img src="docs/assets/launch-video-poster.png" alt="Watch VaaniEval 55-second 1080p Launch Film" width="100%" />
-</a>
-<br />
-<sub>
-  Narrated with Sarvam <code>bulbul:v4-flash</code> (48 kHz) ·
-  <a href="https://vaanieval-wheat.vercel.app/demo/vaanieval-launch.mp4"><strong>Watch Launch Film ↗</strong></a> ·
-  <a href="web/public/demo/vaanieval-launch.mp4">Repo MP4 (7.63 MB)</a>
-</sub>
-</details>
-
-</div>
+<table>
+  <tr>
+    <td width="50%" align="center" valign="top">
+      <a href="https://vaanieval-wheat.vercel.app/demo/vaanieval-product-demo.mp4">
+        <img src="docs/assets/product-demo-poster.png" alt="Watch VaaniEval 2-minute Live Product Walkthrough (1080p)" width="100%" />
+      </a>
+      <br />
+      <strong>Live Product Walkthrough (2:01 · 1080p)</strong><br />
+      <sub>Real screen tour of <code>vaanieval-wheat.vercel.app</code> · Sarvam Voice Cloning<br />
+      <a href="https://vaanieval-wheat.vercel.app/demo/vaanieval-product-demo.mp4"><strong>Watch MP4 ↗</strong></a> ·
+      <a href="web/public/demo/vaanieval-product-demo.mp4">Repo Copy (11.2 MB)</a></sub>
+    </td>
+    <td width="50%" align="center" valign="top">
+      <a href="https://vaanieval-wheat.vercel.app/demo/vaanieval-launch.mp4">
+        <img src="docs/assets/launch-video-poster.png" alt="Watch VaaniEval 55-second Launch Film (1080p)" width="100%" />
+      </a>
+      <br />
+      <strong>Product Launch Film (0:55 · 1080p)</strong><br />
+      <sub>Story-first launch showcase · Sarvam <code>bulbul:v4-flash</code> (48 kHz)<br />
+      <a href="https://vaanieval-wheat.vercel.app/demo/vaanieval-launch.mp4"><strong>Watch MP4 ↗</strong></a> ·
+      <a href="web/public/demo/vaanieval-launch.mp4">Repo Copy (7.63 MB)</a></sub>
+    </td>
+  </tr>
+</table>
 
 ---
 
