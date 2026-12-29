@@ -9,13 +9,14 @@
 *Open-source Voice QA, Auto-Fix Copilot, and Real-Time CPU Audio Guardrail built for Indian Voice AI (`hi-IN`, `mr-IN`, `ta-IN`, `te-IN`, `kn-IN`, `bn-IN`, `gu-IN`, `pa-IN`, and Hinglish).*
 
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-vaanieval--wheat.vercel.app-2F81F7.svg?style=flat-square)](https://vaanieval-wheat.vercel.app)
-[![Watch Product Demo](https://img.shields.io/badge/Product%20Demo-0%3A55%201080p-16A34A.svg?style=flat-square)](https://vaanieval-wheat.vercel.app/demo/vaanieval-launch.mp4)
+[![Live Walkthrough](https://img.shields.io/badge/Live%20Walkthrough-2%3A01%201080p-16A34A.svg?style=flat-square)](https://vaanieval-wheat.vercel.app/demo/vaanieval-product-demo.mp4)
+[![Launch Film](https://img.shields.io/badge/Launch%20Film-0%3A55%201080p-0B0C0E.svg?style=flat-square)](https://vaanieval-wheat.vercel.app/demo/vaanieval-launch.mp4)
 [![Tests](https://img.shields.io/badge/pytest-34%20passed-22C55E.svg?style=flat-square)](tests/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-0B0C0E.svg?style=flat-square)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11+-2F81F7.svg?style=flat-square)](pyproject.toml)
 [![Track: Open Initiative](https://img.shields.io/badge/Sarvam%20Hackathon-Open%20Initiative-0B0C0E.svg?style=flat-square)](#license--attribution)
 
-[**Try Live Demo ↗**](https://vaanieval-wheat.vercel.app) · [**Watch Product Demo ▶**](https://vaanieval-wheat.vercel.app/demo/vaanieval-launch.mp4) · [Real-Call Failures](#why-indian-voice-agents-fail-silently) · [Live Walkthrough](#live-product-walkthrough) · [5-Line Guardrail SDK](#5-line-live-guardrail-vaaniguard) · [Use With Your Own Calls](#use-vaanieval-with-your-own-voice-agent--calls) · [Architecture](#system-architecture) · [CLI & API](#cli--local-api-reference) · [Benchmarks](#benchmarks--statistical-methodology)
+[**Try Live Demo ↗**](https://vaanieval-wheat.vercel.app) · [**Live Walkthrough (2:01) ▶**](https://vaanieval-wheat.vercel.app/demo/vaanieval-product-demo.mp4) · [**Launch Film (0:55) ▶**](https://vaanieval-wheat.vercel.app/demo/vaanieval-launch.mp4) · [Real-Call Failures](#why-indian-voice-agents-fail-silently) · [Live Walkthrough](#live-product-walkthrough) · [5-Line Guardrail SDK](#5-line-live-guardrail-vaaniguard) · [CLI & API](#cli--local-api-reference) · [Benchmarks](#benchmarks--statistical-methodology)
 
 </div>
 
@@ -32,19 +33,35 @@ Open **[vaanieval-wheat.vercel.app](https://vaanieval-wheat.vercel.app)** in Chr
 
 ---
 
-## Watch the Product Demo (0:55 · 1080p)
+## Watch the Live Product Walkthrough (2:01 · 1080p)
 
 <div align="center">
 
-<a href="https://vaanieval-wheat.vercel.app/demo/vaanieval-launch.mp4">
-  <img src="docs/assets/launch-video-poster.png" alt="Watch VaaniEval 55-second 1080p Product Demo" width="100%" />
+<a href="https://vaanieval-wheat.vercel.app/demo/vaanieval-product-demo.mp4">
+  <img src="docs/assets/product-demo-poster.png" alt="Watch VaaniEval 2-minute Live Product Walkthrough (1080p)" width="100%" />
 </a>
 
 <sub>
-  <strong>55-second 1080p Product Demo</strong> narrated with Sarvam <code>bulbul:v4-flash</code> (48 kHz) ·
-  <a href="https://vaanieval-wheat.vercel.app/demo/vaanieval-launch.mp4"><strong>Watch 1080p MP4 ↗</strong></a> ·
+  <strong>Full 2-minute live walkthrough of vaanieval-wheat.vercel.app</strong> (voiced with Sarvam Instant Voice Cloning) ·
+  <a href="https://vaanieval-wheat.vercel.app/demo/vaanieval-product-demo.mp4"><strong>Watch Walkthrough MP4 ↗</strong></a> ·
+  <a href="web/public/demo/vaanieval-product-demo.mp4">Repo MP4 (11.2 MB)</a>
+</sub>
+
+<br /><br />
+
+<details>
+<summary><strong>Also watch the 55-second Launch Film (0:55 · 1080p)</strong></summary>
+<br />
+<a href="https://vaanieval-wheat.vercel.app/demo/vaanieval-launch.mp4">
+  <img src="docs/assets/launch-video-poster.png" alt="Watch VaaniEval 55-second 1080p Launch Film" width="100%" />
+</a>
+<br />
+<sub>
+  Narrated with Sarvam <code>bulbul:v4-flash</code> (48 kHz) ·
+  <a href="https://vaanieval-wheat.vercel.app/demo/vaanieval-launch.mp4"><strong>Watch Launch Film ↗</strong></a> ·
   <a href="web/public/demo/vaanieval-launch.mp4">Repo MP4 (7.63 MB)</a>
 </sub>
+</details>
 
 </div>
 
